@@ -2,7 +2,7 @@
 import type { Shift } from '#shared/types/crewcall'
 import type { Tone } from '~/components/StatusPill.vue'
 
-const { events, shifts, students, invitations, count, venue, client, event } = useCrew()
+const { events, shifts, students, invitations, count, venue, event, eventSummary } = useCrew()
 
 const now = new Date()
 const within = (iso: string, days: number) => {
@@ -35,20 +35,10 @@ const kpi = computed(() => {
 
 const upcoming = computed(() =>
   events
-    .map((e) => {
-      const es = shifts.filter(s => s.eventId === e.id).sort(byStart)
-      const f = sum(es, filled)
-      const p = sum(es, s => s.places)
-      const start = es[0]!.start
-      const end = es.map(s => s.end).sort().at(-1)!
-      const status: { tone: Tone, label: string }
-        = f >= p ? { tone: 'confirmed', label: 'Voll besetzt' }
-          : within(start, 2) ? { tone: 'cancelled', label: `${p - f} offen · dringend` }
-            : { tone: 'invited', label: `${p - f} offen` }
-      return { e, venue: venue(e.venueId), client: client(e.clientId), start, end, f, p, status, roles: es.map(s => ({ id: s.id, label: roleLabel[s.role], f: filled(s), p: s.places })) }
-    })
+    .map(e => ({ e, start: eventSummary(e).start }))
     .filter(x => within(x.start, 14))
-    .sort((a, b) => a.start.localeCompare(b.start)),
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .map(x => x.e),
 )
 
 const attention = computed(() =>
@@ -77,7 +67,7 @@ const rangeEnd = new Date(now.getTime() + 14 * 86_400_000)
         <p class="text-body-md text-light-on-surface-variant tabular-nums">{{ todayLabel }} · Wien, Salzburg, Linz, Graz</p>
         <h1 class="text-balance font-headline text-display-lg-mobile md:text-display-lg">{{ greeting }}, Lisa</h1>
       </div>
-      <NuxtLink to="/events" class="inline-flex items-center gap-2 rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-lg text-on-ink-navy shadow-sm transition-colors duration-150 ease-out hover:bg-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2">
+      <NuxtLink to="/events?neu=1" class="inline-flex items-center gap-2 rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-lg text-on-ink-navy shadow-sm transition-colors duration-150 ease-out hover:bg-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2">
         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
         Event anlegen
       </NuxtLink>
@@ -140,23 +130,8 @@ const rangeEnd = new Date(now.getTime() + 14 * 86_400_000)
         </header>
 
         <ul class="divide-y divide-light-outline-variant/30">
-          <li v-for="x in upcoming" :key="x.e.id">
-            <NuxtLink :to="`/events/${x.e.id}`" class="flex flex-col justify-between gap-4 px-6 py-5 transition-colors duration-150 hover:bg-light-surface-container-low/50 sm:flex-row sm:items-center">
-              <div class="flex min-w-0 flex-col gap-1">
-                <div class="flex flex-wrap items-center gap-2">
-                  <h3 class="font-title text-title-md">{{ x.e.name }}</h3>
-                  <StatusPill :tone="x.status.tone" :label="x.status.label" />
-                </div>
-                <p class="text-body-sm text-light-on-surface-variant">{{ x.client.name === x.venue.name ? '' : `${x.client.name} · ` }}{{ x.venue.name }}, {{ x.venue.city }}</p>
-                <p class="text-body-sm text-light-on-surface-variant tabular-nums">{{ fmtWeekday(x.start) }}, {{ fmtDate(x.start) }} · {{ fmtTime(x.start) }}–{{ fmtTime(x.end) }}</p>
-                <p class="flex flex-wrap gap-x-3 font-label text-label-sm text-light-on-surface-variant tabular-nums">
-                  <span v-for="r in x.roles" :key="r.id" :class="r.f < r.p ? 'text-light-on-surface' : ''">{{ r.label }} {{ r.f }}/{{ r.p }}</span>
-                </p>
-              </div>
-              <div class="shrink-0 sm:w-44">
-                <FillBar :filled="x.f" :total="x.p" />
-              </div>
-            </NuxtLink>
+          <li v-for="e in upcoming" :key="e.id">
+            <EventRow :event="e" />
           </li>
         </ul>
       </article>

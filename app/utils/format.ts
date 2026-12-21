@@ -30,4 +30,12 @@ const toDate = (iso: string) => new Date(iso.length === 10 ? `${iso}T00:00` : is
 export const fmtDate = (iso: string) => toDate(iso).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' })
 export const fmtWeekday = (iso: string) => toDate(iso).toLocaleDateString('de-AT', { weekday: 'short' })
 export const fmtTime = (iso: string) => iso.slice(11, 16)
+export function fmtAgo(iso: string, now = Date.now()) {
+  const min = Math.round((now - new Date(iso).getTime()) / 60_000)
+  if (min < 1) return 'gerade eben'
+  if (min < 60) return `vor ${min} Min.`
+  if (min < 24 * 60) return `vor ${Math.round(min / 60)} Std.`
+  return fmtDate(iso)
+}
+
 export const hoursUntil = (iso: string) => Math.round((toDate(iso).getTime() - Date.now()) / 3_600_000)

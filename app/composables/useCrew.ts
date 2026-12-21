@@ -1,20 +1,71 @@
 import * as demo from '#shared/demo/data'
-import type { Invitation, InvitationStatus, Shift } from '#shared/types/crewcall'
+import type { CrewEvent, Invitation, InvitationStatus, Shift } from '#shared/types/crewcall'
+import type { Tone } from '~/components/StatusPill.vue'
 
 // ponytail: module-level state on demo data; becomes Supabase queries + realtime later, the pages keep this API.
 const invitations = ref<Invitation[]>(demo.invitations)
-const shifts = reactive<Shift[]>([...demo.shifts]) // reactive array: pages can keep using shifts.filter(...)
+// reactive arrays: pages keep using shifts.filter(...), and push() updates every page
+const shifts = reactive<Shift[]>([...demo.shifts])
+const events = reactive<CrewEvent[]>([...demo.events])
+
+const sum = <T>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0)
 
 export function useCrew() {
   const count = (shiftId: string, status: InvitationStatus) =>
     invitations.value.filter(i => i.shiftId === shiftId && i.status === status).length
+  const filled = (s: Shift) => count(s.id, 'accepted')
+
+  /** Staffing summary of one event; shared by dashboard and events list so both say the same thing. */
+  function eventSummary(e: CrewEvent) {
+    const es = shifts.filter(s => s.eventId === e.id).sort((a, b) => a.start.localeCompare(b.start))
+    const f = sum(es, filled)
+    const p = sum(es, s => s.places)
+    const start = es[0]?.start ?? `${e.date}T00:00`
+    const end = es.map(s => s.end).sort().at(-1) ?? start
+    const status: { tone: Tone, label: string }
+      = !es.length ? { tone: 'pending', label: 'Keine Schichten' }
+        : f >= p ? { tone: 'confirmed', label: 'Voll besetzt' }
+          : hoursUntil(start) <= 48 ? { tone: 'cancelled', label: `${p - f} offen · dringend` }
+            : { tone: 'invited', label: `${p - f} offen` }
+    const roles = es.map(s => ({ id: s.id, label: roleLabel[s.role], f: filled(s), p: s.places }))
+    return { start, end, f, p, status, roles, full: es.length > 0 && f >= p }
+  }
+
+  /** Send invitations for a shift. In the demo, replies are simulated a few seconds later. */
+  function invite(shift: Shift, studentIds: string[]) {
+    const sentAt = new Date().toISOString()
+    for (const studentId of studentIds) {
+      invitations.value.push({ id: `i${Date.now()}-${studentId}`, shiftId: shift.id, studentId, status: 'invited', sentAt })
+      // ponytail: demo only. Real replies arrive from the Telegram bot webhook and call respond().
+      setTimeout(() => respond(shift, studentId, Math.random() < 0.75), 2000 + Math.random() * 8000)
+    }
+  }
+
+  /** A student tapped Annehmen/Ablehnen. First come, first served; once full, everyone still waiting gets "full". */
+  function respond(shift: Shift, studentId: string, accept: boolean) {
+    const inv = invitations.value.find(i => i.shiftId === shift.id && i.studentId === studentId && i.status === 'invited')
+    if (!inv) return
+    inv.respondedAt = new Date().toISOString()
+    inv.status = !accept ? 'declined' : filled(shift) >= shift.places ? 'full' : 'accepted'
+    if (filled(shift) >= shift.places) {
+      for (const other of invitations.value.filter(i => i.shiftId === shift.id && i.status === 'invited')) {
+        other.status = 'full'
+        other.respondedAt = inv.respondedAt
+      }
+    }
+  }
 
   return {
     ...demo,
+    invite,
+    respond,
     invitations,
     shifts,
+    events,
     count,
-    event: (id: string) => demo.events.find(e => e.id === id)!,
+    filled,
+    eventSummary,
+    event: (id: string) => events.find(e => e.id === id)!,
     venue: (id: string) => demo.venues.find(v => v.id === id)!,
     client: (id: string) => demo.clients.find(c => c.id === id)!,
   }

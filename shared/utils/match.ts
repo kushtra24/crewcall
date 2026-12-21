@@ -19,8 +19,35 @@ export const MAX_KM = 50 // ponytail: one radius for all, per-student travel rad
 
 const overlaps = (a: Shift, b: Shift) => a.start < b.end && b.start < a.end
 
+/** Students already confirmed for another shift that overlaps this one. */
+export function busyStudents(shift: Shift, invitations: Invitation[], shifts: Shift[]): Set<string> {
+  return new Set(
+    invitations
+      .filter(i => i.status === 'accepted' && i.shiftId !== shift.id)
+      .filter((i) => {
+        const other = shifts.find(s => s.id === i.shiftId)
+        return other && overlaps(other, shift)
+      })
+      .map(i => i.studentId),
+  )
+}
+
+/** Why a student can't take this shift; empty = fits. Same rules the suggestions use. */
+export function fitProblems(shift: Shift, venue: Venue, clientId: string, s: Student, busy: Set<string>): string[] {
+  const { day, slot } = slotOf(shift.start)
+  const km = distanceKm(s, venue)
+  const problems: string[] = []
+  if (!s.roles.includes(shift.role)) problems.push('Rolle passt nicht')
+  if (!shift.requiredTrainings.every(t => s.trainings.includes(t))) problems.push('Schulung fehlt')
+  if (!(s.availability[day] ?? []).includes(slot)) problems.push('Nicht verfügbar')
+  if (busy.has(s.id)) problems.push('Andere Schicht zur selben Zeit')
+  if (s.blockedByClients.includes(clientId)) problems.push('Vom Kunden gesperrt')
+  if (km > MAX_KM) problems.push(`${Math.round(km)} km entfernt`)
+  return problems
+}
+
 /**
- * Hard filters, then a 0–100 score: distance 30, client experience 20, rating 20, reliability 15, fairness 15.
+ * Hard filters (fitProblems), then a 0–100 score: distance 30, client experience 20, rating 20, reliability 15, fairness 15.
  * ponytail: fixed weights, make them configurable per agency if planners ask for it.
  */
 export function suggestStaff(
@@ -31,25 +58,10 @@ export function suggestStaff(
   invitations: Invitation[],
   shifts: Shift[],
 ): Suggestion[] {
-  const { day, slot } = slotOf(shift.start)
-  const busy = new Set(
-    invitations
-      .filter(i => i.status === 'accepted' && i.shiftId !== shift.id)
-      .filter(i => {
-        const other = shifts.find(s => s.id === i.shiftId)
-        return other && overlaps(other, shift)
-      })
-      .map(i => i.studentId),
-  )
+  const busy = busyStudents(shift, invitations, shifts)
 
   return students
-    .filter(s =>
-      s.roles.includes(shift.role)
-      && shift.requiredTrainings.every(t => s.trainings.includes(t))
-      && (s.availability[day] ?? []).includes(slot)
-      && !s.blockedByClients.includes(clientId)
-      && !busy.has(s.id)
-      && distanceKm(s, venue) <= MAX_KM)
+    .filter(s => !fitProblems(shift, venue, clientId, s, busy).length)
     .map((s) => {
       const km = distanceKm(s, venue)
       const atClient = s.shiftsByClient[clientId] ?? 0

@@ -1,7 +1,7 @@
 // Run: node tests/match.check.ts
 import assert from 'node:assert/strict'
 import type { Shift, Student, Venue } from '../shared/types/crewcall'
-import { distanceKm, slotOf, suggestStaff } from '../shared/utils/match.ts'
+import { busyStudents, distanceKm, fitProblems, slotOf, suggestStaff } from '../shared/utils/match.ts'
 
 assert.deepEqual(slotOf('2027-01-09T18:00'), { day: 5, slot: 'abend' }) // Saturday evening
 assert.deepEqual(slotOf('2027-01-10T01:00'), { day: 6, slot: 'nacht' })
@@ -30,4 +30,7 @@ const result = suggestStaff(shift, venue, 'c', students, invitations, [shift, ot
 assert.deepEqual(result.map(r => r.student.id), ['ok']) // 'far' is ~250 km away, over MAX_KM
 assert.equal(result[0]!.score, 100)
 assert.ok(result[0]!.reasons.includes('5× bei diesem Kunden'))
+const busy = busyStudents(shift, invitations, [shift, other])
+assert.deepEqual(fitProblems(shift, venue, 'c', students[6]!, busy), ['Andere Schicht zur selben Zeit'])
+assert.deepEqual(fitProblems(shift, venue, 'c', far, busy), ['251 km entfernt'])
 console.log('match ok')

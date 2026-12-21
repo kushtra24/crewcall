@@ -66,6 +66,7 @@ export interface Invitation {
   studentId: string
   status: InvitationStatus
   sentAt: string
+  respondedAt?: string
 }
 
 export interface Suggestion {

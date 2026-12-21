@@ -75,9 +75,9 @@ const input = 'w-full rounded-md border border-light-outline-variant bg-light-su
     <header class="flex flex-col gap-5">
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="flex flex-col gap-2">
-          <NuxtLink to="/" class="inline-flex w-fit items-center gap-1.5 font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface">
+          <NuxtLink to="/events" class="inline-flex w-fit items-center gap-1.5 font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
-            Zurück zum Dashboard
+            Zurück zu Events
           </NuxtLink>
           <h1 class="text-balance font-headline text-display-lg-mobile md:text-display-lg">{{ e.name }}</h1>
           <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-body-md text-light-on-surface-variant">
@@ -121,7 +121,12 @@ const input = 'w-full rounded-md border border-light-outline-variant bg-light-su
         <p class="text-body-sm text-light-on-surface-variant tabular-nums">Gesamt: {{ total.f }} / {{ total.p }} Plätze bestätigt</p>
       </div>
 
-      <div class="grid grid-cols-1 items-stretch gap-5 md:grid-cols-2">
+      <div v-if="!cards.length" class="flex flex-col items-center gap-3 rounded-lg border border-dashed border-light-outline-variant bg-light-surface-container-lowest/60 px-6 py-12 text-center">
+        <span class="material-symbols-outlined text-[32px] text-light-on-surface-variant" aria-hidden="true">event_available</span>
+        <p class="text-body-md text-light-on-surface-variant">Noch keine Schichten. Lege fest, welche Rollen du für dieses Event brauchst.</p>
+        <button type="button" class="rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-md text-on-ink-navy hover:bg-light-primary" @click="openDialog">Erste Schicht hinzufügen</button>
+      </div>
+      <div v-else class="grid grid-cols-1 items-stretch gap-5 md:grid-cols-2">
         <article v-for="x in cards" :key="x.s.id" class="flex flex-col justify-between gap-5 rounded-lg border border-light-outline-variant/40 bg-light-surface-container-lowest p-6 shadow-[0_2px_14px_rgba(15,23,42,0.04)]">
           <header class="flex items-start justify-between gap-3">
             <div class="flex items-center gap-3">
