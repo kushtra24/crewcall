@@ -1,10 +1,11 @@
 // Run: node tests/match.check.ts
 import assert from 'node:assert/strict'
 import type { Shift, Student, Venue } from '../shared/types/crewcall'
-import { busyStudents, distanceKm, fitProblems, slotOf, suggestStaff } from '../shared/utils/match.ts'
+import { availabilityFor, busyStudents, distanceKm, fitProblems, slotOf, suggestStaff, weekOf } from '../shared/utils/match.ts'
 
 assert.deepEqual(slotOf('2027-01-09T18:00'), { day: 5, slot: 'abend' }) // Saturday evening
 assert.deepEqual(slotOf('2027-01-10T01:00'), { day: 6, slot: 'nacht' })
+assert.equal(weekOf('2027-01-10T01:00'), '2027-01-04') // Sunday belongs to the week starting Monday
 assert.ok(Math.abs(distanceKm({ lat: 47.8095, lng: 13.055 }, { lat: 48.2082, lng: 16.3738 }) - 252) < 5) // Salzburg–Wien
 
 const venue: Venue = { id: 'v', name: 'V', city: 'Salzburg', address: '', lat: 47.8, lng: 13.05 }
@@ -22,15 +23,19 @@ const students: Student[] = [
   { ...base, id: 'noTraining', trainings: [] },
   { ...base, id: 'unavailable', availability: { 5: ['vormittag'] } },
   { ...base, id: 'blocked', blockedByClients: ['c'] },
+  { ...base, id: 'offThisWeek', availabilityByWeek: { '2027-01-04': { 5: [] } } }, // standard says yes, this week says no
   { ...base, id: 'busy' },
 ]
 const invitations = [{ id: 'i', shiftId: 'y', studentId: 'busy', status: 'accepted' as const, sentAt: '' }]
+
+assert.deepEqual(availabilityFor(base, shift.start), { 5: ['abend'] })
 
 const result = suggestStaff(shift, venue, 'c', students, invitations, [shift, other])
 assert.deepEqual(result.map(r => r.student.id), ['ok']) // 'far' is ~250 km away, over MAX_KM
 assert.equal(result[0]!.score, 100)
 assert.ok(result[0]!.reasons.includes('5× bei diesem Kunden'))
 const busy = busyStudents(shift, invitations, [shift, other])
-assert.deepEqual(fitProblems(shift, venue, 'c', students[6]!, busy), ['Andere Schicht zur selben Zeit'])
+assert.deepEqual(fitProblems(shift, venue, 'c', students.find(s => s.id === 'busy')!, busy), ['Andere Schicht zur selben Zeit'])
+assert.deepEqual(fitProblems(shift, venue, 'c', students.find(s => s.id === 'offThisWeek')!, busy), ['Nicht verfügbar'])
 assert.deepEqual(fitProblems(shift, venue, 'c', far, busy), ['251 km entfernt'])
 console.log('match ok')

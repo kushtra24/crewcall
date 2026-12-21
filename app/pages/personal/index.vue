@@ -294,7 +294,7 @@ const th = 'px-3 py-3 font-label text-label-md text-light-on-surface-variant'
       </section>
 
       <section class="flex flex-col gap-2.5 border-t border-light-outline-variant/30 pt-3">
-        <h3 class="font-title text-title-sm">Verfügbarkeit</h3>
+        <h3 class="font-title text-title-sm">Verfügbarkeit · Standardwoche</h3>
         <p v-if="!Object.keys(selected.availability).length" class="text-body-sm text-light-on-surface-variant">Noch nicht eingetragen. Die Person trägt sie selbst ein, sobald sie mit dem Bot verbunden ist.</p>
         <div v-else class="grid grid-cols-7 gap-1.5 text-center">
           <div

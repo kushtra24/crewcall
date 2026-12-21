@@ -4,6 +4,7 @@ export type Training = 'hygiene' | 'bar' | 'wein'
 export type DaySlot = 'vormittag' | 'nachmittag' | 'abend' | 'nacht'
 /** 0 = Montag … 6 = Sonntag */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6
+export type WeekAvailability = Partial<Record<Weekday, DaySlot[]>>
 
 export interface Client {
   id: string
@@ -32,7 +33,8 @@ export interface Student {
   reliability: number // 0–1, share of shifts worked as agreed
   hoursThisMonth: number
   telegramConnected: boolean
-  availability: Partial<Record<Weekday, DaySlot[]>>
+  availability: WeekAvailability // standard week
+  availabilityByWeek?: Record<string, WeekAvailability> // Monday 'YYYY-MM-DD' -> that week only, overrides the standard
   shiftsByClient: Record<string, number> // clientId -> shifts worked there
   blockedByClients: string[]
 }

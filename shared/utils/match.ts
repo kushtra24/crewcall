@@ -1,4 +1,4 @@
-import type { DaySlot, Invitation, Shift, Student, Suggestion, Venue, Weekday } from '../types/crewcall'
+import type { DaySlot, Invitation, Shift, Student, Suggestion, Venue, WeekAvailability, Weekday } from '../types/crewcall'
 
 export function slotOf(start: string): { day: Weekday, slot: DaySlot } {
   const d = new Date(start)
@@ -6,6 +6,16 @@ export function slotOf(start: string): { day: Weekday, slot: DaySlot } {
   const slot: DaySlot = h >= 6 && h < 12 ? 'vormittag' : h >= 12 && h < 17 ? 'nachmittag' : h >= 17 && h < 22 ? 'abend' : 'nacht'
   return { day: ((d.getDay() + 6) % 7) as Weekday, slot }
 }
+
+/** Monday of the week containing this local date/time, as 'YYYY-MM-DD'. */
+export function weekOf(iso: string): string {
+  const d = new Date(iso.length === 10 ? `${iso}T00:00` : iso)
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  return d.toLocaleDateString('sv-SE') // sv-SE formats as YYYY-MM-DD
+}
+
+/** The week's own entry if the student made one, else their standard week. */
+export const availabilityFor = (s: Student, iso: string): WeekAvailability => s.availabilityByWeek?.[weekOf(iso)] ?? s.availability
 
 export function distanceKm(a: { lat: number, lng: number }, b: { lat: number, lng: number }): number {
   const rad = Math.PI / 180
@@ -39,7 +49,7 @@ export function fitProblems(shift: Shift, venue: Venue, clientId: string, s: Stu
   const problems: string[] = []
   if (!s.roles.includes(shift.role)) problems.push('Rolle passt nicht')
   if (!shift.requiredTrainings.every(t => s.trainings.includes(t))) problems.push('Schulung fehlt')
-  if (!(s.availability[day] ?? []).includes(slot)) problems.push('Nicht verfügbar')
+  if (!(availabilityFor(s, shift.start)[day] ?? []).includes(slot)) problems.push('Nicht verfügbar')
   if (busy.has(s.id)) problems.push('Andere Schicht zur selben Zeit')
   if (s.blockedByClients.includes(clientId)) problems.push('Vom Kunden gesperrt')
   if (km > MAX_KM) problems.push(`${Math.round(km)} km entfernt`)
