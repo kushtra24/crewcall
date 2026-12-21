@@ -34,15 +34,31 @@ preselect()
 
 const mode = ref<'smart' | 'manual'>('smart')
 const q = ref('')
-const manual = computed(() => {
+const PAGE_SIZE = 10
+const page = ref(1)
+watch(q, () => (page.value = 1))
+
+// Manual tab: the whole pool, searchable by name, city and role. People already asked for this
+// shift stay findable but show their status instead of a checkbox, and sort to the end.
+const statusOf = computed(() => new Map(invitations.value.filter(i => i.shiftId === shift.id).map(i => [i.studentId, i.status])))
+const manualAll = computed(() => {
   const busy = busyStudents(shift, invitations.value, shifts)
-  const needle = q.value.trim().toLowerCase()
+  const terms = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean)
   return students
-    .filter(s => !asked.value.has(s.id))
-    .filter(s => !needle || `${s.firstName} ${s.lastName} ${s.city}`.toLowerCase().includes(needle))
-    .map(s => ({ s, problems: fitProblems(shift, v, e.clientId, s, busy) }))
-    .sort((a, b) => a.problems.length - b.problems.length || a.s.lastName.localeCompare(b.s.lastName))
-    .slice(0, 40)
+    .filter((s) => {
+      const text = `${s.firstName} ${s.lastName} ${s.city} ${s.roles.map(r => roleLabel[r]).join(' ')}`.toLowerCase()
+      return terms.every(t => text.includes(t))
+    })
+    .map(s => ({ s, status: statusOf.value.get(s.id), problems: fitProblems(shift, v, e.clientId, s, busy) }))
+    .sort((a, b) =>
+      Number(!!a.status) - Number(!!b.status)
+      || a.problems.length - b.problems.length
+      || a.s.lastName.localeCompare(b.s.lastName))
+})
+const pages = computed(() => Math.max(1, Math.ceil(manualAll.value.length / PAGE_SIZE)))
+const manual = computed(() => {
+  const start = (Math.min(page.value, pages.value) - 1) * PAGE_SIZE
+  return manualAll.value.slice(start, start + PAGE_SIZE)
 })
 
 function send() {
@@ -162,7 +178,7 @@ const chipGrey = 'rounded-full bg-light-surface-container-low px-2.5 py-0.5 font
           <label v-else class="relative">
             <span class="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-light-on-surface-variant" aria-hidden="true">search</span>
             <span class="sr-only">Personalpool durchsuchen</span>
-            <input v-model="q" type="search" placeholder="Name oder Stadt suchen" class="w-full rounded-full border border-light-outline-variant/50 bg-light-surface-container-lowest py-2 pl-10 pr-4 text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary/30">
+            <input v-model="q" type="search" placeholder="Name, Stadt oder Rolle suchen" class="w-full rounded-full border border-light-outline-variant/50 bg-light-surface-container-lowest py-2 pl-10 pr-4 text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary/30">
           </label>
         </div>
 
@@ -199,22 +215,42 @@ const chipGrey = 'rounded-full bg-light-surface-container-low px-2.5 py-0.5 font
           </li>
         </ul>
 
-        <ul v-else class="divide-y divide-light-outline-variant/30">
-          <li v-for="m in manual" :key="m.s.id" class="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-light-surface-container-low/50">
-            <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-              <input v-model="selected" type="checkbox" :value="m.s.id" class="h-4 w-4 shrink-0 accent-ink-navy">
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-light-surface-container font-label text-label-md text-light-on-surface-variant">{{ initials(m.s) }}</span>
-              <span class="min-w-0">
-                <span class="block truncate font-title text-title-sm">{{ m.s.firstName }} {{ m.s.lastName }}</span>
-                <span class="block text-body-sm text-light-on-surface-variant">{{ m.s.city }} · {{ m.s.roles.map(r => roleLabel[r]).join(', ') }}</span>
-              </span>
-            </label>
-            <div class="flex flex-wrap justify-end gap-1.5">
-              <span v-if="!m.problems.length" class="rounded-full bg-status-confirmed-bg px-2.5 py-0.5 font-label text-label-sm text-on-status-confirmed-bg">Passt</span>
-              <span v-for="p in m.problems" :key="p" class="rounded-full bg-status-cancelled-bg px-2.5 py-0.5 font-label text-label-sm text-on-status-cancelled-bg">{{ p }}</span>
+        <div v-else>
+          <p v-if="!manualAll.length" class="px-5 py-10 text-center text-body-md text-light-on-surface-variant">Niemand gefunden für „{{ q }}“.</p>
+          <ul class="divide-y divide-light-outline-variant/30">
+            <li v-for="m in manual" :key="m.s.id" class="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-light-surface-container-low/50">
+              <label class="flex min-w-0 flex-1 items-center gap-3" :class="m.status ? 'cursor-default' : 'cursor-pointer'">
+                <input v-model="selected" type="checkbox" :value="m.s.id" :disabled="!!m.status" class="h-4 w-4 shrink-0 accent-ink-navy disabled:opacity-30">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-light-surface-container font-label text-label-md text-light-on-surface-variant">{{ initials(m.s) }}</span>
+                <span class="min-w-0">
+                  <span class="block truncate font-title text-title-sm">{{ m.s.firstName }} {{ m.s.lastName }}</span>
+                  <span class="block text-body-sm text-light-on-surface-variant">{{ m.s.city }} · {{ m.s.roles.map(r => roleLabel[r]).join(', ') }}</span>
+                </span>
+              </label>
+              <div class="flex flex-wrap justify-end gap-1.5">
+                <StatusPill v-if="m.status" :tone="groups.find(g => g.status === m.status)!.tone" :label="groups.find(g => g.status === m.status)!.label" />
+                <template v-else>
+                  <span v-if="!m.problems.length" class="rounded-full bg-status-confirmed-bg px-2.5 py-0.5 font-label text-label-sm text-on-status-confirmed-bg">Passt</span>
+                  <span v-for="p in m.problems" :key="p" class="rounded-full bg-status-cancelled-bg px-2.5 py-0.5 font-label text-label-sm text-on-status-cancelled-bg">{{ p }}</span>
+                </template>
+              </div>
+            </li>
+          </ul>
+          <nav v-if="manualAll.length > PAGE_SIZE" aria-label="Seiten" class="flex items-center justify-between gap-3 border-t border-light-outline-variant/30 px-5 py-3">
+            <span class="text-body-sm text-light-on-surface-variant tabular-nums">
+              {{ (Math.min(page, pages) - 1) * PAGE_SIZE + 1 }}–{{ Math.min(Math.min(page, pages) * PAGE_SIZE, manualAll.length) }} von {{ manualAll.length }}
+            </span>
+            <div class="flex items-center gap-2">
+              <button type="button" :disabled="page <= 1" aria-label="Vorherige Seite" class="flex h-8 w-8 items-center justify-center rounded-full border border-light-outline-variant/60 hover:bg-light-surface-container-low disabled:opacity-30" @click="page--">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
+              </button>
+              <span class="font-label text-label-md tabular-nums">{{ Math.min(page, pages) }} / {{ pages }}</span>
+              <button type="button" :disabled="page >= pages" aria-label="Nächste Seite" class="flex h-8 w-8 items-center justify-center rounded-full border border-light-outline-variant/60 hover:bg-light-surface-container-low disabled:opacity-30" @click="page++">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
+              </button>
             </div>
-          </li>
-        </ul>
+          </nav>
+        </div>
 
         <footer v-if="!isFull" class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-light-outline-variant/40 bg-light-surface-container-lowest px-5 py-4">
           <div>

@@ -7,7 +7,7 @@ const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
 const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!
 const some = <T>(xs: readonly T[], p: number): T[] => xs.filter(() => rand() < p)
 
-const cityCenter: Record<City, { lat: number, lng: number }> = {
+export const cityCenter: Record<City, { lat: number, lng: number }> = {
   Wien: { lat: 48.2082, lng: 16.3738 },
   Salzburg: { lat: 47.8095, lng: 13.055 },
   Linz: { lat: 48.3069, lng: 14.2858 },

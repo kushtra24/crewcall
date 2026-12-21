@@ -1,5 +1,5 @@
 import * as demo from '#shared/demo/data'
-import type { CrewEvent, Invitation, InvitationStatus, Shift } from '#shared/types/crewcall'
+import type { CrewEvent, Invitation, InvitationStatus, Shift, Student } from '#shared/types/crewcall'
 import type { Tone } from '~/components/StatusPill.vue'
 
 // ponytail: module-level state on demo data; becomes Supabase queries + realtime later, the pages keep this API.
@@ -7,6 +7,7 @@ const invitations = ref<Invitation[]>(demo.invitations)
 // reactive arrays: pages keep using shifts.filter(...), and push() updates every page
 const shifts = reactive<Shift[]>([...demo.shifts])
 const events = reactive<CrewEvent[]>([...demo.events])
+const students = reactive<Student[]>([...demo.students])
 
 const sum = <T>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0)
 
@@ -62,6 +63,7 @@ export function useCrew() {
     invitations,
     shifts,
     events,
+    students,
     count,
     filled,
     eventSummary,
