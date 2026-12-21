@@ -36,7 +36,11 @@ const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.s
         </nav>
       </div>
 
-      <div class="border-t border-light-outline-variant/30 pt-4">
+      <div class="flex flex-col gap-3 border-t border-light-outline-variant/30 pt-4">
+        <NuxtLink to="/app" class="flex items-center gap-3 rounded-full px-4 py-2 font-label text-label-md text-light-on-surface-variant hover:bg-light-surface-container-lowest hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">smartphone</span>
+          Ansicht für Studierende
+        </NuxtLink>
         <div class="flex items-center gap-3 rounded-lg border border-light-outline-variant/40 bg-light-surface-container-lowest/80 p-2.5 shadow-sm">
           <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-light-primary-container font-label text-label-md text-light-on-primary">LG</span>
           <div class="min-w-0 flex-1">
