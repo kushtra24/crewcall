@@ -1,0 +1,74 @@
+export type City = 'Wien' | 'Salzburg' | 'Linz' | 'Graz'
+export type Role = 'service' | 'bar' | 'kueche' | 'empfang' | 'logistik'
+export type Training = 'hygiene' | 'bar' | 'wein'
+export type DaySlot = 'vormittag' | 'nachmittag' | 'abend' | 'nacht'
+/** 0 = Montag … 6 = Sonntag */
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6
+
+export interface Client {
+  id: string
+  name: string
+}
+
+export interface Venue {
+  id: string
+  name: string
+  city: City
+  address: string
+  lat: number
+  lng: number
+}
+
+export interface Student {
+  id: string
+  firstName: string
+  lastName: string
+  city: City
+  lat: number
+  lng: number
+  roles: Role[]
+  trainings: Training[]
+  rating: number // 1–5
+  reliability: number // 0–1, share of shifts worked as agreed
+  hoursThisMonth: number
+  telegramConnected: boolean
+  availability: Partial<Record<Weekday, DaySlot[]>>
+  shiftsByClient: Record<string, number> // clientId -> shifts worked there
+  blockedByClients: string[]
+}
+
+export interface CrewEvent {
+  id: string
+  name: string
+  clientId: string
+  venueId: string
+  date: string // YYYY-MM-DD
+  briefing: string
+}
+
+export interface Shift {
+  id: string
+  eventId: string
+  role: Role
+  start: string // local time, YYYY-MM-DDTHH:mm
+  end: string
+  places: number
+  hourlyPay: number
+  requiredTrainings: Training[]
+}
+
+export type InvitationStatus = 'invited' | 'accepted' | 'declined' | 'full'
+
+export interface Invitation {
+  id: string
+  shiftId: string
+  studentId: string
+  status: InvitationStatus
+  sentAt: string
+}
+
+export interface Suggestion {
+  student: Student
+  score: number // 0–100
+  reasons: string[]
+}
