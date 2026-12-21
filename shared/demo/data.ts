@@ -30,13 +30,13 @@ export const venues: Venue[] = [
 ]
 
 const firstNames = ['Lena', 'Jakob', 'Sophie', 'Lukas', 'Anna', 'Elias', 'Marie', 'David', 'Laura', 'Felix', 'Hannah', 'Tobias', 'Julia', 'Simon', 'Sarah', 'Paul', 'Lea', 'Maximilian', 'Katharina', 'Noah']
-const lastNames = ['Gruber', 'Huber', 'Wagner', 'Pichler', 'Moser', 'Steiner', 'Mayer', 'Hofer', 'Leitner', 'Berger', 'Fuchs', 'Eder', 'Schmid', 'Winkler', 'Weber', 'Schwarz', 'Bauer', 'Lang']
+const lastNames = ['Gruber', 'Huber', 'Wagner', 'Pichler', 'Moser', 'Steiner', 'Mayer', 'Hofer', 'Leitner', 'Berger', 'Fuchs', 'Eder', 'Schmid', 'Winkler', 'Weber', 'Schwarz', 'Bauer', 'Lang', 'Aigner', 'Haas', 'Koller', 'Wimmer', 'Brunner', 'Lehner', 'Egger', 'Reiter', 'Baumgartner', 'Auer', 'Wallner', 'Holzer']
 const cities: City[] = ['Salzburg', 'Salzburg', 'Salzburg', 'Wien', 'Wien', 'Linz', 'Graz'] // weighted: HQ is Salzburg
 const roles: Role[] = ['service', 'bar', 'kueche', 'empfang', 'logistik']
 const trainings: Training[] = ['hygiene', 'bar', 'wein']
 const slots: DaySlot[] = ['vormittag', 'nachmittag', 'abend', 'nacht']
 
-export const students: Student[] = Array.from({ length: 120 }, (_, i) => {
+export const students: Student[] = Array.from({ length: 200 }, (_, i) => {
   const city = pick(cities)
   const c = cityCenter[city]
   const availability: Partial<Record<Weekday, DaySlot[]>> = {}
@@ -47,8 +47,9 @@ export const students: Student[] = Array.from({ length: 120 }, (_, i) => {
   const ownRoles = some(roles, 0.4)
   return {
     id: `s${i + 1}`,
-    firstName: pick(firstNames),
-    lastName: pick(lastNames),
+    // Unique for up to 200 students: the last-name offset shifts each time the first names wrap around.
+    firstName: firstNames[i % firstNames.length]!,
+    lastName: lastNames[(i + Math.floor(i / firstNames.length)) % lastNames.length]!,
     city,
     lat: c.lat + (rand() - 0.5) * 0.1,
     lng: c.lng + (rand() - 0.5) * 0.1,
