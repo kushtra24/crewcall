@@ -25,9 +25,6 @@ const confirmed = computed(() => mine.value.filter(m => m.i.status === 'accepted
 // Shifts that filled up before this person answered: the bot tells them, so the app does too.
 const missed = computed(() => mine.value.filter(m => m.i.status === 'full'))
 
-const expanded = ref(new Set<string>())
-const toggle = (id: string) => expanded.value.has(id) ? expanded.value.delete(id) : expanded.value.add(id)
-
 const notice = ref<{ tone: Tone, text: string }>()
 // full class names, so Tailwind finds them
 const noticeClass: Record<Tone, string> = {
@@ -39,7 +36,7 @@ const noticeClass: Record<Tone, string> = {
 function answer(m: { i: Invitation, sh: typeof shifts[number], e: { name: string } }, accept: boolean) {
   respond(m.sh, m.i.studentId, accept)
   const status = invitations.value.find(i => i.id === m.i.id)!.status
-  notice.value = status === 'accepted' ? { tone: 'confirmed', text: `Du bist dabei: ${m.e.name}. Details findest du unten.` }
+  notice.value = status === 'accepted' ? { tone: 'confirmed', text: `Du bist dabei: ${m.e.name}. Alle Infos unter Details.` }
     : status === 'full' ? { tone: 'cancelled', text: `Leider zu spät: ${m.e.name} ist schon voll besetzt.` }
       : { tone: 'pending', text: 'Abgelehnt. Danke für die schnelle Rückmeldung!' }
 }
@@ -113,16 +110,8 @@ function answer(m: { i: Invitation, sh: typeof shifts[number], e: { name: string
               </div>
             </div>
 
-            <dl v-if="expanded.has(m.i.id)" class="flex flex-col gap-2.5 text-body-sm">
-              <div><dt class="font-label text-label-sm text-light-on-surface-variant">Adresse</dt><dd>{{ m.v.address }}</dd></div>
-              <div><dt class="font-label text-label-sm text-light-on-surface-variant">Treffpunkt</dt><dd>{{ m.e.meetingPoint }}</dd></div>
-              <div><dt class="font-label text-label-sm text-light-on-surface-variant">Dresscode</dt><dd>{{ m.e.dresscode }}</dd></div>
-            </dl>
-
             <footer class="flex items-center justify-between gap-2 pt-1">
-              <button type="button" :aria-expanded="expanded.has(m.i.id)" class="inline-flex items-center gap-1 rounded-full bg-light-surface-container-low px-3 py-1.5 font-label text-label-md hover:bg-light-surface-container" @click="toggle(m.i.id)">
-                Details<span class="material-symbols-outlined text-[16px]" aria-hidden="true">{{ expanded.has(m.i.id) ? 'expand_less' : 'expand_more' }}</span>
-              </button>
+              <NuxtLink :to="`/app/schichten/${m.sh.id}`" class="inline-flex items-center rounded-full bg-light-surface-container-low px-3 py-1.5 font-label text-label-md hover:bg-light-surface-container">Details</NuxtLink>
               <div class="flex items-center gap-2">
                 <button type="button" class="rounded-full border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-1.5 font-label text-label-md hover:bg-light-surface-container-low" @click="answer(m, false)">Ablehnen</button>
                 <button type="button" class="rounded-full bg-ink-navy px-4 py-1.5 font-label text-label-md text-on-ink-navy shadow-sm hover:bg-light-primary active:scale-[0.98]" @click="answer(m, true)">Annehmen</button>
@@ -154,6 +143,9 @@ function answer(m: { i: Invitation, sh: typeof shifts[number], e: { name: string
               <span class="font-mono text-label-md text-light-on-surface-variant tabular-nums">{{ fmtDate(m.sh.start) }} · {{ fmtTime(m.sh.start) }}–{{ fmtTime(m.sh.end) }}</span>
               <span class="font-label text-label-md tabular-nums">{{ fmtEuro(m.sh.hourlyPay) }} / Std.</span>
             </div>
+            <NuxtLink :to="`/app/schichten/${m.sh.id}`" class="inline-flex items-center gap-1 self-start rounded-full bg-light-surface-container-low px-3 py-1.5 font-label text-label-md hover:bg-light-surface-container">
+              Details<span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_right</span>
+            </NuxtLink>
           </article>
         </TransitionGroup>
       </section>

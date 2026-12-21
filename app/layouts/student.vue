@@ -20,7 +20,7 @@ const nav = [
       <slot />
     </div>
 
-    <nav v-if="me" aria-label="Hauptnavigation" class="fixed inset-x-0 bottom-0 z-30 border-t border-light-outline-variant/40 bg-light-surface-container-lowest px-4 py-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.05)]">
+    <nav v-if="me && !route.meta.hideNav" aria-label="Hauptnavigation" class="fixed inset-x-0 bottom-0 z-30 border-t border-light-outline-variant/40 bg-light-surface-container-lowest px-4 py-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.05)]">
       <div class="mx-auto grid max-w-md grid-cols-3 gap-2">
         <NuxtLink
           v-for="item in nav" :key="item.to" :to="item.to"
