@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+/* Design tokens from the Stitch export (light theme only). */
+@theme {
+  --font-headline: "Red Hat Text", sans-serif;
+  --font-title: "Instrument Sans", sans-serif;
+  --font-body: "Instrument Sans", sans-serif;
+  --font-label: "Instrument Sans", sans-serif;
+  --font-mono: "Spline Sans Mono", monospace;
+
+  --color-ink-navy: #0F172A;
+  --color-on-ink-navy: #FFFFFF;
+  --color-ambient-sky: #DBEAFE;
+
+  --color-status-confirmed: #15803D;
+  --color-status-confirmed-bg: #DCFCE7;
+  --color-on-status-confirmed-bg: #14532D;
+  --color-status-invited: #B45309;
+  --color-status-invited-bg: #FEF3C7;
+  --color-on-status-invited-bg: #78350F;
+  --color-status-cancelled: #BA1A1A;
+  --color-status-cancelled-bg: #FFDAD6;
+  --color-on-status-cancelled-bg: #93000A;
+  --color-status-pending: #5C5E69;
+  --color-status-pending-bg: #EEEDF4;
+  --color-on-status-pending-bg: #2E303A;
+
+  --color-light-primary: #00236F;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #1E3A8A;
+  --color-light-on-primary-container: #DCE1FF;
+  --color-light-surface: #F6F8FC;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #F1F4FA;
+  --color-light-surface-container: #EAEEF5;
+  --color-light-surface-container-high: #E3E7F0;
+  --color-light-on-surface: #1A1B21;
+  --color-light-on-surface-variant: #444651;
+  --color-light-outline-variant: #C5C5D3;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+
+  --text-display-lg: 44px;
+  --text-display-lg--line-height: 52px;
+  --text-display-lg--letter-spacing: -0.75px;
+  --text-display-lg--font-weight: 300;
+  --text-display-lg-mobile: 32px;
+  --text-display-lg-mobile--line-height: 40px;
+  --text-display-lg-mobile--letter-spacing: -0.5px;
+  --text-display-lg-mobile--font-weight: 400;
+  --text-headline-md: 22px;
+  --text-headline-md--line-height: 28px;
+  --text-headline-md--letter-spacing: -0.2px;
+  --text-headline-md--font-weight: 500;
+  --text-title-md: 16px;
+  --text-title-md--line-height: 22px;
+  --text-title-md--font-weight: 600;
+  --text-title-sm: 14px;
+  --text-title-sm--line-height: 20px;
+  --text-title-sm--font-weight: 600;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 21px;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--font-weight: 500;
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--font-weight: 500;
+  --text-label-sm: 12px;
+  --text-label-sm--line-height: 14px;
+  --text-label-sm--letter-spacing: 0.2px;
+  --text-label-sm--font-weight: 500;
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  vertical-align: middle;
+}

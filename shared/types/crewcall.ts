@@ -43,7 +43,8 @@ export interface CrewEvent {
   clientId: string
   venueId: string
   date: string // YYYY-MM-DD
-  briefing: string
+  dresscode: string
+  meetingPoint: string // where, when and who to report to
 }
 
 export interface Shift {

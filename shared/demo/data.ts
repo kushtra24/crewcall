@@ -1,4 +1,4 @@
-// Fictional demo data. Deterministic (seeded) so server and client render the same thing.
+// Fictional demo data. Students are seeded (same every load); event dates are relative to today so the demo always looks current.
 import { suggestStaff } from '../utils/match.ts'
 import type { City, Client, CrewEvent, DaySlot, Invitation, Role, Shift, Student, Training, Venue, Weekday } from '../types/crewcall'
 
@@ -41,7 +41,7 @@ export const students: Student[] = Array.from({ length: 120 }, (_, i) => {
   const c = cityCenter[city]
   const availability: Partial<Record<Weekday, DaySlot[]>> = {}
   for (let d = 0 as Weekday; d < 7; d++) {
-    const daySlots = some(slots, d >= 4 ? 0.7 : 0.35) // more availability Fri–Sun
+    const daySlots = some(slots, d >= 4 ? 0.7 : 0.5) // more availability Fri–Sun
     if (daySlots.length) availability[d] = daySlots
   }
   const ownRoles = some(roles, 0.4)
@@ -64,32 +64,52 @@ export const students: Student[] = Array.from({ length: 120 }, (_, i) => {
   }
 })
 
+// Dates relative to today, so the demo is always "this week".
+const today = new Date()
+today.setHours(0, 0, 0, 0)
+const at = (dayOffset: number, time: string) => {
+  const d = new Date(today)
+  d.setDate(d.getDate() + dayOffset)
+  return `${d.toLocaleDateString('sv-SE')}T${time}` // sv-SE formats as YYYY-MM-DD
+}
+
 export const events: CrewEvent[] = [
-  { id: 'e1', name: 'Galadinner Frühlingsball', clientId: 'c1', venueId: 'v1', date: '2027-01-09', briefing: 'Dresscode: schwarze Hose, weißes Hemd. Treffpunkt 17:30 Personaleingang Ost.' },
-  { id: 'e2', name: 'Hochzeit Familie Lechner', clientId: 'c2', venueId: 'v2', date: '2027-01-16', briefing: 'Dresscode: komplett schwarz. Treffpunkt 13:30 beim Hintereingang.' },
-  { id: 'e3', name: 'Fachkongress Logistik', clientId: 'c3', venueId: 'v3', date: '2027-01-14', briefing: 'Dresscode: Business. Akkreditierung am Empfang abholen.' },
-  { id: 'e4', name: 'Neujahrsempfang Palais', clientId: 'c1', venueId: 'v4', date: '2027-01-08', briefing: 'Dresscode: schwarz, Namensschild wird gestellt.' },
-  { id: 'e5', name: 'Firmenfeier Murblick', clientId: 'c4', venueId: 'v5', date: '2027-01-23', briefing: 'Dresscode: schwarze Hose, Poloshirt wird gestellt.' },
+  { id: 'e1', name: 'Galadinner Winterball', clientId: 'c1', venueId: 'v1', date: at(1, '').slice(0, 10), dresscode: 'Schwarze Stoffhose oder Rock, weißes Langarmhemd, schwarze Weste, geschlossene schwarze Schuhe.', meetingPoint: 'Personaleingang Ost (Salzachkai 14), 30 Minuten vor Schichtbeginn bei Bankettleiter Hrn. Berger melden.' },
+  { id: 'e2', name: 'Hochzeit Familie Lechner', clientId: 'c2', venueId: 'v2', date: at(2, '').slice(0, 10), dresscode: 'Komplett schwarz, geschlossene Schuhe.', meetingPoint: 'Hintereingang Schlosssaal, 30 Minuten vor Schichtbeginn bei Fr. Lechner (Hochzeitsplanerin) melden.' },
+  { id: 'e3', name: 'Fachkongress Logistik', clientId: 'c3', venueId: 'v3', date: at(3, '').slice(0, 10), dresscode: 'Business: dunkler Anzug oder Hosenanzug, Namensschild wird gestellt.', meetingPoint: 'Akkreditierung am Haupteingang, danach Briefing im Foyer bei Hrn. Aigner.' },
+  { id: 'e4', name: 'Firmenempfang Palais', clientId: 'c1', venueId: 'v4', date: at(5, '').slice(0, 10), dresscode: 'Komplett schwarz, Namensschild wird gestellt.', meetingPoint: 'Lieferanteneingang Seitengasse, bei Event-Managerin Fr. Wolf melden.' },
+  { id: 'e5', name: 'Firmenfeier Murblick', clientId: 'c4', venueId: 'v5', date: at(6, '').slice(0, 10), dresscode: 'Schwarze Hose, Poloshirt wird gestellt.', meetingPoint: 'Eventhalle Tor 2, bei Küchenchef Hrn. Krenn melden.' },
+  { id: 'e6', name: 'Ballnacht Salzach', clientId: 'c1', venueId: 'v1', date: at(12, '').slice(0, 10), dresscode: 'Schwarze Stoffhose, weißes Hemd, Smoking-Weste wird gestellt.', meetingPoint: 'Personaleingang Ost (Salzachkai 14), 18:00 Briefing im Bankettsaal.' },
 ]
 
 export const shifts: Shift[] = [
-  { id: 'sh1', eventId: 'e1', role: 'service', start: '2027-01-09T18:00', end: '2027-01-10T01:00', places: 6, hourlyPay: 16, requiredTrainings: [] },
-  { id: 'sh2', eventId: 'e1', role: 'bar', start: '2027-01-09T18:00', end: '2027-01-10T02:00', places: 2, hourlyPay: 18, requiredTrainings: [] },
-  { id: 'sh3', eventId: 'e2', role: 'service', start: '2027-01-16T14:00', end: '2027-01-16T23:00', places: 8, hourlyPay: 15, requiredTrainings: [] },
-  { id: 'sh4', eventId: 'e2', role: 'kueche', start: '2027-01-16T12:00', end: '2027-01-16T22:00', places: 3, hourlyPay: 15, requiredTrainings: ['hygiene'] },
-  { id: 'sh5', eventId: 'e3', role: 'empfang', start: '2027-01-14T07:30', end: '2027-01-14T16:00', places: 4, hourlyPay: 14, requiredTrainings: [] },
-  { id: 'sh6', eventId: 'e4', role: 'service', start: '2027-01-08T18:30', end: '2027-01-08T23:30', places: 5, hourlyPay: 16, requiredTrainings: [] },
-  { id: 'sh7', eventId: 'e5', role: 'service', start: '2027-01-23T17:00', end: '2027-01-24T00:00', places: 6, hourlyPay: 15, requiredTrainings: [] },
-  { id: 'sh8', eventId: 'e5', role: 'bar', start: '2027-01-23T17:00', end: '2027-01-24T01:00', places: 2, hourlyPay: 17, requiredTrainings: ['bar'] },
+  { id: 'sh1', eventId: 'e1', role: 'service', start: at(1, '17:00'), end: at(1, '23:30'), places: 6, hourlyPay: 16, requiredTrainings: [] },
+  { id: 'sh2', eventId: 'e1', role: 'kueche', start: at(1, '15:00'), end: at(1, '23:00'), places: 3, hourlyPay: 15, requiredTrainings: ['hygiene'] },
+  { id: 'sh3', eventId: 'e2', role: 'service', start: at(2, '14:00'), end: at(2, '23:00'), places: 8, hourlyPay: 15, requiredTrainings: [] },
+  { id: 'sh4', eventId: 'e2', role: 'bar', start: at(2, '19:00'), end: at(3, '02:00'), places: 2, hourlyPay: 18, requiredTrainings: [] },
+  { id: 'sh5', eventId: 'e3', role: 'empfang', start: at(3, '07:30'), end: at(3, '16:00'), places: 4, hourlyPay: 14, requiredTrainings: [] },
+  { id: 'sh6', eventId: 'e3', role: 'service', start: at(3, '11:00'), end: at(3, '15:00'), places: 4, hourlyPay: 15, requiredTrainings: [] },
+  { id: 'sh7', eventId: 'e4', role: 'service', start: at(5, '18:30'), end: at(5, '23:30'), places: 5, hourlyPay: 16, requiredTrainings: [] },
+  { id: 'sh8', eventId: 'e5', role: 'service', start: at(6, '17:00'), end: at(7, '00:00'), places: 6, hourlyPay: 15, requiredTrainings: [] },
+  { id: 'sh9', eventId: 'e5', role: 'bar', start: at(6, '17:00'), end: at(7, '01:00'), places: 2, hourlyPay: 17, requiredTrainings: ['bar'] },
+  { id: 'sh10', eventId: 'e6', role: 'service', start: at(12, '18:00'), end: at(13, '01:00'), places: 10, hourlyPay: 16, requiredTrainings: [] },
+  { id: 'sh11', eventId: 'e6', role: 'bar', start: at(12, '18:00'), end: at(13, '02:00'), places: 3, hourlyPay: 18, requiredTrainings: [] },
 ]
 
-// Invitations for the demo shift sh1, taken from its own top suggestions so the live-status column makes sense.
-const statuses = ['accepted', 'accepted', 'accepted', 'invited', 'invited', 'declined'] as const
-const top = suggestStaff(shifts[0]!, venues[0]!, 'c1', students, [], shifts)
-export const invitations: Invitation[] = statuses.map((status, i) => ({
-  id: `i${i + 1}`,
-  shiftId: 'sh1',
-  studentId: top[i]!.student.id,
-  status,
-  sentAt: '2026-12-21T10:00',
-}))
+// Demo state per shift: [accepted, still waiting, declined]. Invitees are the shift's own top suggestions,
+// so every name in the live status actually fits the shift. If fewer people fit, the shift just fills less.
+const plan: Record<string, [number, number, number]> = {
+  sh1: [4, 3, 1], sh2: [1, 2, 0], sh3: [8, 0, 1], sh4: [1, 1, 1], sh5: [4, 0, 0], sh6: [4, 0, 0],
+  sh7: [3, 2, 0], sh8: [6, 0, 0], sh9: [2, 0, 0], sh10: [2, 6, 0], sh11: [0, 0, 0],
+}
+const sentAt = new Date(Date.now() - 45 * 60_000).toISOString()
+export const invitations: Invitation[] = []
+for (const shift of shifts) {
+  const event = events.find(e => e.id === shift.eventId)!
+  const venue = venues.find(v => v.id === event.venueId)!
+  const [a, w, d] = plan[shift.id]!
+  const statuses = [...Array(a).fill('accepted'), ...Array(w).fill('invited'), ...Array(d).fill('declined')] as Invitation['status'][]
+  suggestStaff(shift, venue, event.clientId, students, invitations, shifts)
+    .slice(0, statuses.length)
+    .forEach((sug, i) => invitations.push({ id: `i${invitations.length + 1}`, shiftId: shift.id, studentId: sug.student.id, status: statuses[i]!, sentAt }))
+}
