@@ -103,8 +103,9 @@ export function useCrew() {
   async function invite(shift: Shift, studentIds: string[]) {
     const rows = await api<Invitation[]>('/api/invitations', 'POST', { shiftId: shift.id, studentIds })
     put(invitations.value, rows)
-    if (!isDemo(shift)) return // real event: students answer in the app (later: Telegram buttons)
-    for (const r of rows) setTimeout(() => respond(shift, r.studentId, Math.random() < 0.75), 2000 + Math.random() * 8000)
+    if (!isDemo(shift)) return // real event: students answer in Telegram or the app
+    // Demo event: simulate replies, except from people with a real Telegram chat (they answer themselves)
+    for (const r of rows.filter(r => !students.find(s => s.id === r.studentId)?.telegramLinked)) setTimeout(() => respond(shift, r.studentId, Math.random() < 0.75), 2000 + Math.random() * 8000)
   }
 
   /** A student tapped Annehmen/Ablehnen. First come, first served is decided by the database. */
@@ -182,6 +183,13 @@ export function useCrew() {
   }
 
   /** availability + week (one week) or + dropWeek (new standard week), or telegramConnected. */
+  /** Fresh copy of one person, e.g. while waiting for the Telegram link to complete. */
+  async function refreshStudent(id: string) {
+    const row = await $fetch<Student>(`/api/students/${id}`).catch(() => undefined)
+    if (row) put(students, [row])
+    return row
+  }
+
   async function updateStudent(id: string, body: { availability?: WeekAvailability, week?: string, dropWeek?: string, telegramConnected?: true }) {
     put(students, [await api<Student>(`/api/students/${id}`, 'PATCH', body)])
   }
@@ -195,6 +203,8 @@ export function useCrew() {
     createClient,
     createStudent,
     updateStudent,
+    refreshStudent,
+    api,
     setOnSite,
     withdraw,
     simulateShiftStart,

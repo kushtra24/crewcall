@@ -9,6 +9,7 @@ export default defineEventHandler(async (event) => {
     body: studentIds.map(studentId => ({ shift_id: shiftId, student_id: studentId })),
     onConflict: 'ignore',
   })
-  // ponytail: the Telegram bot sends the actual messages here once it exists; until then students answer in the app.
+  // Telegram messages go out after the response, so the planner isn't kept waiting.
+  event.waitUntil(sendInvites(rows.map(r => r.id)).catch(err => console.error('[telegram] sending invites failed', err)))
   return rows.map(toInvitation)
 })

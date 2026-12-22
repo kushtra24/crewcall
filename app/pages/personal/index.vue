@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import type { City, Role, Student, Training, Weekday } from '#shared/types/crewcall'
 
+const { meId } = useMe()
+// Demo: open the student app as this person (e.g. to link your own Telegram to a test person).
+function viewAsStudent(id: string) {
+  meId.value = id
+  navigateTo('/app/profil')
+}
 const { students, invitations, shifts, event, client, requests, decide, createStudent, busy } = useCrew()
 
 const cities: City[] = ['Wien', 'Salzburg', 'Linz', 'Graz']
@@ -288,6 +294,10 @@ const th = 'px-3 py-3 font-label text-label-md text-light-on-surface-variant'
         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">block</span>
         Gesperrt bei {{ selected.blockedByClients.map(id => client(id).name).join(', ') }}. Wird dort nicht vorgeschlagen.
       </p>
+
+      <button type="button" class="inline-flex items-center justify-center gap-1.5 rounded-full border border-dashed border-light-outline px-3 py-1.5 font-label text-label-sm text-light-on-surface-variant hover:bg-light-surface-container-low" @click="viewAsStudent(selected.id)">
+        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">smartphone</span>Demo: Als diese Person in der App ansehen
+      </button>
 
       <section class="flex flex-col gap-2">
         <h3 class="font-title text-title-sm">Kontakt</h3>

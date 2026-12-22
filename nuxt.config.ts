@@ -10,6 +10,12 @@ export default defineNuxtConfig({
     // Server-only. Set via NUXT_SUPABASE_URL / NUXT_SUPABASE_SECRET_KEY.
     supabaseUrl: 'http://127.0.0.1:54321',
     supabaseSecretKey: '',
+    // Telegram (server-only): bot token from @BotFather. Without a webhook secret the dev server polls Telegram.
+    telegramBotToken: '',
+    telegramWebhookSecret: '',
+    public: {
+      telegramBot: '', // bot username without @, for the t.me link in the student profile
+    },
   },
   css: ['~/assets/css/main.css'],
   vite: { plugins: [tailwindcss()] },

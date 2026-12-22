@@ -55,6 +55,7 @@ export interface Student {
   reliability: number // 0–1, share of shifts worked as agreed
   hoursThisMonth: number
   telegramConnected: boolean
+  telegramLinked?: boolean // a real Telegram chat is linked (seeded people only pretend to be connected)
   availability: WeekAvailability // standard week
   availabilityByWeek?: Record<string, WeekAvailability> // Monday 'YYYY-MM-DD' -> that week only, overrides the standard
   shiftsByClient: Record<string, number> // clientId -> shifts worked there

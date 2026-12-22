@@ -5,13 +5,16 @@ const { meId } = useMe()
 const { students, invitations } = useCrew()
 
 // Demo login: offer the people who have something to answer, so the demo shows the interesting case.
+// Search finds anyone else, e.g. a person you just added to test with your own Telegram.
+const q = ref('')
 const people = computed(() => students
+  .filter(s => !q.value.trim() || `${s.firstName} ${s.lastName}`.toLowerCase().includes(q.value.trim().toLowerCase()))
   .map(s => ({
     s,
     open: invitations.value.filter(i => i.studentId === s.id && i.status === 'invited').length,
     confirmed: invitations.value.filter(i => i.studentId === s.id && i.status === 'accepted').length,
   }))
-  .filter(p => p.open || p.confirmed)
+  .filter(p => q.value.trim() || p.open || p.confirmed)
   .sort((a, b) => b.open - a.open || b.confirmed - a.confirmed)
   .slice(0, 6))
 
@@ -32,6 +35,13 @@ function login(id: string) {
         In der echten App meldest du dich mit Telegram oder einem Link per E-Mail an. In der Demo wählst du eine Person aus dem Personalpool.
       </p>
     </header>
+
+    <label class="relative">
+      <span class="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-light-on-surface-variant" aria-hidden="true">search</span>
+      <span class="sr-only">Person suchen</span>
+      <input v-model="q" type="search" placeholder="Andere Person suchen" class="w-full rounded-full border border-light-outline-variant/50 bg-light-surface-container-lowest py-2.5 pl-10 pr-4 text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary/30">
+    </label>
+    <p v-if="q.trim() && !people.length" class="text-center text-body-sm text-light-on-surface-variant">Niemand gefunden.</p>
 
     <ul class="flex flex-col gap-2.5">
       <li v-for="p in people" :key="p.s.id">

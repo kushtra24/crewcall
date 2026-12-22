@@ -4,7 +4,7 @@ import type { Qualification, Role, Training } from '#shared/types/crewcall'
 definePageMeta({ layout: 'student' })
 
 const { me, meId } = useMe()
-const { invitations, client, requests, requestQualification, updateStudent, busy } = useCrew()
+const { invitations, client, requests, requestQualification, updateStudent, refreshStudent, api, busy } = useCrew()
 if (!me.value) navigateTo('/app/login', { replace: true })
 
 const mine = computed(() => invitations.value.filter(i => i.studentId === me.value?.id))
@@ -12,11 +12,25 @@ const upcoming = computed(() => mine.value.filter(i => i.status === 'accepted').
 const experience = computed(() => me.value
   ? Object.entries(me.value.shiftsByClient).map(([id, n]) => ({ name: client(id).name, n })).sort((a, b) => b.n - a.n)
   : [])
-// ponytail: demo only. Live: deep link t.me/<bot>?start=<one-time token>, the bot webhook stores the chat id.
+// With a bot set up: one-time t.me link, then wait until the bot has linked the chat (/start <token>).
+// Without one (pure demo): just mark as connected.
+const bot = useRuntimeConfig().public.telegramBot
+const connected = computed(() => (bot ? !!me.value?.telegramLinked : !!me.value?.telegramConnected))
 const connecting = ref(false)
+const linkUrl = ref<string>()
 async function connectTelegram() {
   connecting.value = true
-  await updateStudent(me.value!.id, { telegramConnected: true }).finally(() => (connecting.value = false))
+  try {
+    if (!bot) return await updateStudent(me.value!.id, { telegramConnected: true })
+    const tab = window.open('', '_blank') // open now: browsers block pop-ups opened after an await
+    const { url } = await api<{ url: string }>(`/api/students/${me.value!.id}/telegram-link`, 'POST', {})
+    linkUrl.value = url
+    if (tab) tab.location.href = url
+    for (let i = 0; i < 90 && !(await refreshStudent(me.value!.id))?.telegramLinked; i++) await new Promise(r => setTimeout(r, 2000))
+  }
+  finally {
+    connecting.value = false
+  }
 }
 
 function logout() {
@@ -85,7 +99,7 @@ const icon = 'material-symbols-outlined text-[20px] text-light-primary'
 
       <section :class="card" aria-labelledby="h-tg">
         <h2 id="h-tg" :class="h2"><span :class="icon" aria-hidden="true">send</span>Telegram</h2>
-        <template v-if="me.telegramConnected">
+        <template v-if="connected">
           <p class="flex items-center gap-2 text-body-md text-status-confirmed">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>Verbunden
           </p>
@@ -95,9 +109,12 @@ const icon = 'material-symbols-outlined text-[20px] text-light-primary'
           <p class="text-body-md text-status-invited">Nicht verbunden: du bekommst noch keine Einladungen.</p>
           <button type="button" :disabled="connecting" class="inline-flex items-center justify-center gap-2 rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-lg text-on-ink-navy shadow-sm hover:bg-light-primary disabled:opacity-60" @click="connectTelegram">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ connecting ? 'progress_activity' : 'link' }}</span>
-            {{ connecting ? 'Verbinde…' : 'Mit Telegram verbinden' }}
+            {{ connecting ? (bot ? 'Warte auf Telegram…' : 'Verbinde…') : 'Mit Telegram verbinden' }}
           </button>
-          <p class="text-body-sm text-light-on-surface-variant">Öffnet den Crewcall-Bot in Telegram. Ein Tippen auf „Start“ reicht.</p>
+          <p class="text-body-sm text-light-on-surface-variant">
+            Öffnet den Crewcall-Bot in Telegram. Ein Tippen auf „Start“ reicht.
+            <a v-if="linkUrl" :href="linkUrl" target="_blank" rel="noopener" class="font-label text-light-primary underline">Hat sich nichts geöffnet? Hier tippen.</a>
+          </p>
         </template>
       </section>
 

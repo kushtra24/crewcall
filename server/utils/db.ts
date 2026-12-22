@@ -76,6 +76,7 @@ export const toStudent = (s: Row): Student => ({
   reliability: Number(s.reliability),
   hoursThisMonth: s.hours_this_month,
   telegramConnected: s.telegram_connected,
+  telegramLinked: s.telegram_chat_id != null || undefined,
   availability: s.availability,
   availabilityByWeek: s.student_week_availability.length
     ? Object.fromEntries(s.student_week_availability.map((w: Row) => [w.week_start, w.availability]))
