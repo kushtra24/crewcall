@@ -1,16 +1,31 @@
-import * as demo from '#shared/demo/data'
-import type { Client, CrewEvent, Invitation, InvitationStatus, OnSiteStatus, Qualification, QualificationRequest, Shift, Student, Venue } from '#shared/types/crewcall'
+import type { Client, CrewEvent, Invitation, InvitationStatus, OnSiteStatus, Qualification, QualificationRequest, Shift, Student, TeamMember, Venue } from '#shared/types/crewcall'
 import type { Tone } from '~/components/StatusPill.vue'
 
-// ponytail: module-level state on demo data; becomes Supabase queries + realtime later, the pages keep this API.
-const invitations = ref<Invitation[]>(demo.invitations)
+// Module-level state, filled once from the database by loadCrew() (app/plugins/crew.client.ts).
+// ponytail: reads come from Supabase; changes (invite, respond, approve, new client …) still live in memory
+// and are gone after a reload. Next: write them through server routes, then realtime for the live column.
+const invitations = ref<Invitation[]>([])
 // reactive arrays: pages keep using shifts.filter(...), and push() updates every page
-const shifts = reactive<Shift[]>([...demo.shifts])
-const events = reactive<CrewEvent[]>([...demo.events])
-const students = reactive<Student[]>([...demo.students])
-const clients = reactive<Client[]>([...demo.clients])
-const venues = reactive<Venue[]>([...demo.venues])
-const requests = ref<QualificationRequest[]>([...demo.requests])
+const shifts = reactive<Shift[]>([])
+const events = reactive<CrewEvent[]>([])
+const students = reactive<Student[]>([])
+const clients = reactive<Client[]>([])
+const venues = reactive<Venue[]>([])
+const team = reactive<TeamMember[]>([])
+const requests = ref<QualificationRequest[]>([])
+
+export async function loadCrew() {
+  const d = await $fetch('/api/crew')
+  invitations.value = d.invitations
+  requests.value = d.requests
+  const fill = <T>(target: T[], rows: T[]) => target.splice(0, target.length, ...rows)
+  fill(shifts, d.shifts)
+  fill(events, d.events)
+  fill(students, d.students)
+  fill(clients, d.clients)
+  fill(venues, d.venues)
+  fill(team, d.team)
+}
 
 const sum = <T>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0)
 
@@ -109,7 +124,7 @@ export function useCrew() {
   }
 
   return {
-    ...demo,
+    team,
     setOnSite,
     withdraw,
     simulateShiftStart,
@@ -130,6 +145,6 @@ export function useCrew() {
     event: (id: string) => events.find(e => e.id === id)!,
     venue: (id: string) => venues.find(v => v.id === id)!,
     client: (id: string) => clients.find(c => c.id === id)!,
-    member: (id: string) => demo.team.find(t => t.id === id)!,
+    member: (id: string) => team.find(t => t.id === id)!,
   }
 }

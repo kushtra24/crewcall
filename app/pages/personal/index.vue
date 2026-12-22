@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { cityCenter } from '#shared/demo/data'
+import { cityCenter } from '#shared/utils/match'
 import type { City, Role, Student, Training, Weekday } from '#shared/types/crewcall'
 
 const { students, invitations, shifts, event, client, requests, decide } = useCrew()

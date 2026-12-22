@@ -1,5 +1,13 @@
-import type { DaySlot, Invitation, Shift, Student, Suggestion, Venue, WeekAvailability, Weekday } from '../types/crewcall'
+import type { City, DaySlot, Invitation, Shift, Student, Suggestion, Venue, WeekAvailability, Weekday } from '../types/crewcall'
 import { roleLabel, slotLabel, trainingLabel, weekdayLabel } from './labels.ts'
+
+/** Fallback coordinates until addresses are geocoded. */
+export const cityCenter: Record<City, { lat: number, lng: number }> = {
+  Wien: { lat: 48.2082, lng: 16.3738 },
+  Salzburg: { lat: 47.8095, lng: 13.055 },
+  Linz: { lat: 48.3069, lng: 14.2858 },
+  Graz: { lat: 47.0707, lng: 15.4395 },
+}
 
 export function slotOf(start: string): { day: Weekday, slot: DaySlot } {
   const d = new Date(start)

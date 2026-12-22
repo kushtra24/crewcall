@@ -1,5 +1,5 @@
 // Fictional demo data. Students are seeded (same every load); event dates are relative to today so the demo always looks current.
-import { suggestStaff } from '../utils/match.ts'
+import { cityCenter, suggestStaff } from '../utils/match.ts'
 import type { City, Client, CrewEvent, TeamMember, DaySlot, Invitation, QualificationRequest, Role, Shift, Student, Training, Venue, Weekday } from '../types/crewcall'
 
 let seed = 42
@@ -7,12 +7,6 @@ const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
 const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!
 const some = <T>(xs: readonly T[], p: number): T[] => xs.filter(() => rand() < p)
 
-export const cityCenter: Record<City, { lat: number, lng: number }> = {
-  Wien: { lat: 48.2082, lng: 16.3738 },
-  Salzburg: { lat: 47.8095, lng: 13.055 },
-  Linz: { lat: 48.3069, lng: 14.2858 },
-  Graz: { lat: 47.0707, lng: 15.4395 },
-}
 
 export const clients: Client[] = [
   { id: 'c1', name: 'Grand Hotel Salzach', venueIds: ['v1', 'v4'] },

@@ -4,8 +4,13 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
-  // Demo runs fully in the browser on fake data; turn SSR back on once data comes from Supabase.
+  // Pages render in the browser; data comes from Supabase through server/api (see .env.example).
   ssr: false,
+  runtimeConfig: {
+    // Server-only. Set via NUXT_SUPABASE_URL / NUXT_SUPABASE_SECRET_KEY.
+    supabaseUrl: 'http://127.0.0.1:54321',
+    supabaseSecretKey: '',
+  },
   css: ['~/assets/css/main.css'],
   vite: { plugins: [tailwindcss()] },
   app: {
