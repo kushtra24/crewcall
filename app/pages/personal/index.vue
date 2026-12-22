@@ -2,7 +2,7 @@
 import { cityCenter } from '#shared/demo/data'
 import type { City, DaySlot, Role, Student, Training, Weekday } from '#shared/types/crewcall'
 
-const { students, invitations, shifts, event, client } = useCrew()
+const { students, invitations, shifts, event, client, requests, decide } = useCrew()
 
 const cities: City[] = ['Wien', 'Salzburg', 'Linz', 'Graz']
 const roles = Object.keys(roleLabel) as Role[]
@@ -16,6 +16,9 @@ const city = ref<City | ''>('')
 const role = ref<Role | ''>('')
 const training = ref<Training | ''>('')
 const day = ref<Weekday | ''>('')
+const onlyRequests = ref(false)
+const openRequests = computed(() => requests.value.filter(r => r.status === 'open'))
+const openFor = (id: string) => openRequests.value.filter(r => r.studentId === id)
 
 type SortKey = 'name' | 'city' | 'rating' | 'reliability' | 'hours'
 const sort = ref<{ key: SortKey, dir: 1 | -1 }>({ key: 'name', dir: 1 })
@@ -37,6 +40,7 @@ const rows = computed(() => {
     .filter(s => !role.value || s.roles.includes(role.value))
     .filter(s => !training.value || s.trainings.includes(training.value))
     .filter(s => day.value === '' || !!s.availability[day.value]?.length)
+    .filter(s => !onlyRequests.value || openFor(s.id).length > 0)
     .filter((s) => {
       const text = `${s.firstName} ${s.lastName} ${s.city} ${s.roles.map(r => roleLabel[r]).join(' ')}`.toLowerCase()
       return terms.every(t => text.includes(t))
@@ -51,7 +55,7 @@ const rows = computed(() => {
 // Pagination, 10 per page
 const PAGE_SIZE = 10
 const page = ref(1)
-watch([q, city, role, training, day, sort], () => (page.value = 1))
+watch([q, city, role, training, day, sort, onlyRequests], () => (page.value = 1))
 const pages = computed(() => Math.max(1, Math.ceil(rows.value.length / PAGE_SIZE)))
 const current = computed(() => Math.min(page.value, pages.value))
 const pageRows = computed(() => rows.value.slice((current.value - 1) * PAGE_SIZE, current.value * PAGE_SIZE))
@@ -65,9 +69,6 @@ const pageNumbers = computed(() => {
 const selectedId = ref<string>()
 const selected = computed(() => students.find(s => s.id === selectedId.value))
 const initials = (s: Student) => `${s.firstName[0]}${s.lastName[0]}`
-// ponytail: fake contact details derived from the name; real ones come from the student's profile.
-const phone = (s: Student) => `+43 6${(Number(s.id.slice(1)) * 7919 % 90 + 10)} ${String(Number(s.id.slice(1)) * 104729 % 9000000 + 1000000).replace(/(\d{3})(\d{2})(\d{2})/, '$1 $2 $3')}`
-const email = (s: Student) => `${s.firstName}.${s.lastName}@studierende.example`.toLowerCase()
 const upcoming = computed(() => {
   if (!selected.value) return []
   return invitations.value
@@ -130,6 +131,15 @@ const th = 'px-3 py-3 font-label text-label-md text-light-on-surface-variant'
           <p class="text-body-md text-light-on-surface-variant tabular-nums">
             {{ students.length }} Mitarbeiter:innen · {{ students.filter(s => s.telegramConnected).length }} per Telegram erreichbar
           </p>
+          <button
+            v-if="openRequests.length || onlyRequests" type="button" :aria-pressed="onlyRequests"
+            class="inline-flex items-center gap-1.5 self-start rounded-full px-3 py-1 font-label text-label-md transition-colors"
+            :class="onlyRequests ? 'bg-ink-navy text-on-ink-navy' : 'bg-status-invited-bg text-on-status-invited-bg hover:brightness-95'"
+            @click="onlyRequests = !onlyRequests"
+          >
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">{{ onlyRequests ? 'close' : 'pending_actions' }}</span>
+            {{ onlyRequests ? 'Alle anzeigen' : `${openRequests.length} ${openRequests.length === 1 ? 'offene Anfrage' : 'offene Anfragen'}` }}
+          </button>
         </div>
         <button type="button" class="inline-flex items-center gap-2 rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-lg text-on-ink-navy shadow-sm transition-colors hover:bg-light-primary" @click="openDialog">
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
@@ -198,6 +208,7 @@ const th = 'px-3 py-3 font-label text-label-md text-light-on-surface-variant'
                   <div class="flex items-center gap-3">
                     <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-label text-label-sm" :class="s.id === selectedId ? 'bg-light-primary-container text-light-on-primary' : 'bg-light-secondary-container text-light-on-secondary-container'">{{ initials(s) }}</span>
                     <span class="whitespace-nowrap font-title text-title-sm">{{ s.firstName }} {{ s.lastName }}</span>
+                    <span v-if="openFor(s.id).length" class="rounded-full bg-status-invited-bg px-2 py-0.5 font-label text-label-sm text-on-status-invited-bg">Anfrage</span>
                   </div>
                 </td>
                 <td class="px-3 py-3 text-body-sm text-light-on-surface-variant">{{ s.city }}</td>
@@ -276,12 +287,27 @@ const th = 'px-3 py-3 font-label text-label-md text-light-on-surface-variant'
       <section class="flex flex-col gap-2">
         <h3 class="font-title text-title-sm">Kontakt</h3>
         <div class="flex flex-col gap-1.5 text-body-sm text-light-on-surface-variant">
-          <span class="inline-flex items-center gap-2 tabular-nums"><span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">call</span>{{ phone(selected) }}</span>
-          <span class="inline-flex items-center gap-2 truncate"><span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">mail</span>{{ email(selected) }}</span>
+          <span class="inline-flex items-center gap-2 tabular-nums"><span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">call</span>{{ fakePhone(selected) }}</span>
+          <span class="inline-flex items-center gap-2 truncate"><span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">mail</span>{{ fakeEmail(selected) }}</span>
           <span class="inline-flex items-center gap-2" :class="selected.telegramConnected ? 'text-status-confirmed' : 'text-status-invited'">
             <span class="material-symbols-outlined text-[16px]" aria-hidden="true">send</span>
             {{ selected.telegramConnected ? 'Telegram verbunden' : 'Telegram nicht verbunden: bekommt keine Einladungen' }}
           </span>
+        </div>
+      </section>
+
+      <section v-if="openFor(selected.id).length" class="flex flex-col gap-2.5 rounded-md border border-status-invited/30 bg-status-invited-bg/60 p-3">
+        <h3 class="font-title text-title-sm">Offene Anfragen</h3>
+        <div v-for="r in openFor(selected.id)" :key="r.id" class="flex flex-col gap-2">
+          <p class="flex items-baseline justify-between gap-2">
+            <span class="font-label text-label-lg">{{ qualLabel(r.qualification) }}</span>
+            <span class="shrink-0 text-body-sm text-light-on-surface-variant">{{ fmtAgo(r.createdAt) }}</span>
+          </p>
+          <p v-if="r.note" class="text-body-sm text-light-on-surface-variant">„{{ r.note }}“</p>
+          <div class="flex gap-2">
+            <button type="button" class="flex-1 rounded-full border border-light-outline-variant bg-light-surface-container-lowest px-3 py-1.5 font-label text-label-md hover:bg-light-surface-container-low" @click="decide(r, false)">Ablehnen</button>
+            <button type="button" class="flex-1 rounded-full bg-ink-navy px-3 py-1.5 font-label text-label-md text-on-ink-navy hover:bg-light-primary" @click="decide(r, true)">Freigeben</button>
+          </div>
         </div>
       </section>
 

@@ -1,6 +1,6 @@
 // Fictional demo data. Students are seeded (same every load); event dates are relative to today so the demo always looks current.
 import { suggestStaff } from '../utils/match.ts'
-import type { City, Client, CrewEvent, DaySlot, Invitation, Role, Shift, Student, Training, Venue, Weekday } from '../types/crewcall'
+import type { City, Client, CrewEvent, DaySlot, Invitation, QualificationRequest, Role, Shift, Student, Training, Venue, Weekday } from '../types/crewcall'
 
 let seed = 42
 const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
@@ -114,3 +114,12 @@ for (const shift of shifts) {
     .slice(0, statuses.length)
     .forEach((sug, i) => invitations.push({ id: `i${invitations.length + 1}`, shiftId: shift.id, studentId: sug.student.id, status: statuses[i]!, sentAt }))
 }
+
+// A few open requests so the planner sees the approval flow straight away.
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
+const lacking = (f: (s: Student) => boolean, skip = 0) => students.filter(f)[skip]!
+export const requests: QualificationRequest[] = [
+  { id: 'q1', studentId: lacking(s => !s.roles.includes('bar')).id, qualification: { kind: 'role', value: 'bar' }, note: 'Habe 2 Sommer an einer Strandbar gearbeitet.', status: 'open', createdAt: hoursAgo(5) },
+  { id: 'q2', studentId: lacking(s => !s.trainings.includes('wein')).id, qualification: { kind: 'training', value: 'wein' }, note: 'WSET Level 1 abgeschlossen, Zertifikat bringe ich mit.', status: 'open', createdAt: hoursAgo(26) },
+  { id: 'q3', studentId: lacking(s => !s.roles.includes('empfang'), 3).id, qualification: { kind: 'role', value: 'empfang' }, note: '', status: 'open', createdAt: hoursAgo(50) },
+]

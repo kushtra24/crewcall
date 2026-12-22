@@ -1,4 +1,4 @@
-import type { Role, Training } from '#shared/types/crewcall'
+import type { Qualification, Role, Student, Training } from '#shared/types/crewcall'
 
 export const roleLabel: Record<Role, string> = {
   service: 'Service',
@@ -39,3 +39,12 @@ export function fmtAgo(iso: string, now = Date.now()) {
 }
 
 export const hoursUntil = (iso: string) => Math.round((toDate(iso).getTime() - Date.now()) / 3_600_000)
+
+// ponytail: fake contact details derived from the id and name; real ones come from the student's sign-up.
+export const fakePhone = (s: Student) => {
+  const n = Number(s.id.replace(/\D/g, '').slice(-6)) || 1
+  return `+43 6${n * 7919 % 90 + 10} ${String(n * 104729 % 9000000 + 1000000).replace(/(\d{3})(\d{2})(\d{2})/, '$1 $2 $3')}`
+}
+export const fakeEmail = (s: Student) => `${s.firstName}.${s.lastName}@studierende.example`.toLowerCase()
+
+export const qualLabel = (q: Qualification) => q.kind === 'role' ? `Rolle: ${roleLabel[q.value]}` : trainingLabel[q.value]

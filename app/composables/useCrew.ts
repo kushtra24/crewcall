@@ -1,5 +1,5 @@
 import * as demo from '#shared/demo/data'
-import type { CrewEvent, Invitation, InvitationStatus, Shift, Student } from '#shared/types/crewcall'
+import type { CrewEvent, Invitation, InvitationStatus, Qualification, QualificationRequest, Shift, Student } from '#shared/types/crewcall'
 import type { Tone } from '~/components/StatusPill.vue'
 
 // ponytail: module-level state on demo data; becomes Supabase queries + realtime later, the pages keep this API.
@@ -8,6 +8,7 @@ const invitations = ref<Invitation[]>(demo.invitations)
 const shifts = reactive<Shift[]>([...demo.shifts])
 const events = reactive<CrewEvent[]>([...demo.events])
 const students = reactive<Student[]>([...demo.students])
+const requests = ref<QualificationRequest[]>([...demo.requests])
 
 const sum = <T>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0)
 
@@ -56,8 +57,26 @@ export function useCrew() {
     }
   }
 
+  /** Student asks for a role or training; nothing changes for matching until a planner approves. */
+  function requestQualification(studentId: string, qualification: Qualification, note: string) {
+    requests.value.unshift({ id: `q${Date.now()}`, studentId, qualification, note, status: 'open', createdAt: new Date().toISOString() })
+  }
+
+  function decide(req: QualificationRequest, approve: boolean) {
+    req.status = approve ? 'approved' : 'rejected'
+    req.decidedAt = new Date().toISOString()
+    const s = students.find(x => x.id === req.studentId)
+    if (!approve || !s) return
+    const q = req.qualification
+    if (q.kind === 'role' && !s.roles.includes(q.value)) s.roles.push(q.value)
+    if (q.kind === 'training' && !s.trainings.includes(q.value)) s.trainings.push(q.value)
+  }
+
   return {
     ...demo,
+    requests,
+    requestQualification,
+    decide,
     invite,
     respond,
     invitations,

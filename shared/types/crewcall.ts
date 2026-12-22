@@ -60,6 +60,18 @@ export interface Shift {
   requiredTrainings: Training[]
 }
 
+/** A student asks to have a role or training added; a planner approves it before matching uses it. */
+export type Qualification = { kind: 'role', value: Role } | { kind: 'training', value: Training }
+export interface QualificationRequest {
+  id: string
+  studentId: string
+  qualification: Qualification
+  note: string
+  status: 'open' | 'approved' | 'rejected'
+  createdAt: string
+  decidedAt?: string
+}
+
 export type InvitationStatus = 'invited' | 'accepted' | 'declined' | 'full'
 
 export interface Invitation {
