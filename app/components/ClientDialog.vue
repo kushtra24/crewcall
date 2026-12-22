@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { cityCenter } from '#shared/utils/match'
 import type { City, ClientType } from '#shared/types/crewcall'
 
-const { clients, venues } = useCrew()
+const { clients, createClient, busy } = useCrew()
 
 const cities: City[] = ['Salzburg', 'Wien', 'Linz', 'Graz']
 const types = Object.keys(clientTypeLabel) as ClientType[]
@@ -28,18 +27,11 @@ function open() {
 }
 defineExpose({ open })
 
-function save() {
-  const id = `c${Date.now()}`
-  const venueIds = form.venues.map((v, i) => {
-    const vid = `v${Date.now()}-${i}`
-    // ponytail: city centre until addresses are geocoded; distance matching is only city-accurate for new venues.
-    venues.push({ id: vid, name: v.name.trim() || form.name.trim(), address: v.address.trim(), city: v.city, ...cityCenter[v.city] })
-    return vid
-  })
-  clients.push({
-    id,
+async function save() {
+  // Locations get the city centre as coordinates until addresses are geocoded (server/api/clients.post.ts).
+  const c = await createClient({
     name: form.name.trim(),
-    venueIds,
+    venues: form.venues.map(v => ({ name: v.name.trim() || form.name.trim(), address: v.address.trim(), city: v.city })),
     type: form.type,
     uid: form.uid.trim() || undefined,
     billingAddress: form.billingAddress.trim(),
@@ -47,7 +39,7 @@ function save() {
     source: 'manual',
   })
   dialog.value?.close()
-  navigateTo({ path: '/events', query: { neu: '1', kunde: id } })
+  navigateTo({ path: '/events', query: { neu: '1', kunde: c.id } })
 }
 
 const input = 'w-full rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/30'
@@ -178,7 +170,7 @@ const caption = 'font-label text-label-md'
 
       <footer class="flex items-center justify-end gap-3 border-t border-light-outline-variant/30 pt-4">
         <button type="button" class="rounded-full border border-light-outline-variant px-5 py-2.5 font-label text-label-md hover:bg-light-surface-container-low" @click="dialog?.close()">Abbrechen</button>
-        <button type="submit" class="inline-flex items-center gap-1.5 rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-md text-on-ink-navy shadow-sm hover:bg-light-primary">
+        <button type="submit" :disabled="busy > 0" class="inline-flex items-center gap-1.5 rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-md text-on-ink-navy shadow-sm hover:bg-light-primary disabled:opacity-40">
           Speichern und weiter zu Event anlegen
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
         </button>

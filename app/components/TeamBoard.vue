@@ -5,7 +5,8 @@ const props = defineProps<{ shift: Shift, now: number }>()
 const emit = defineEmits<{ replace: [] }>()
 const openId = defineModel<string>('openId')
 
-const { invitations, students, setOnSite, withdraw, simulateShiftStart } = useCrew()
+const { invitations, students, setOnSite, withdraw, simulateShiftStart, event } = useCrew()
+const demo = computed(() => !!event(props.shift.eventId).demo)
 
 const row = (i: Invitation) => ({ i, s: students.find(st => st.id === i.studentId)! })
 const team = computed(() => invitations.value
@@ -33,8 +34,8 @@ const manual: { status: OnSiteStatus, label: string }[] = [
   { status: 'arbeitet', label: 'Im Einsatz' },
 ]
 const reason = ref('')
-function dropOut(i: Invitation) {
-  withdraw(i, reason.value.trim() || 'Absage telefonisch')
+async function dropOut(i: Invitation) {
+  await withdraw(i, reason.value.trim() || 'Absage telefonisch')
   reason.value = ''
   openId.value = undefined
 }
@@ -62,7 +63,7 @@ function dropOut(i: Invitation) {
         <template v-if="summary.length">{{ summary.map(x => `${x.n} ${x.label}`).join(' · ') }}</template>
         <template v-else>Noch keine Rückmeldungen vom Einsatztag.</template>
       </p>
-      <button type="button" class="inline-flex items-center gap-1.5 rounded-full border border-dashed border-light-outline px-3 py-1.5 font-label text-label-sm text-light-on-surface-variant hover:bg-light-surface-container-low" title="Nur in der Demo: spielt Check-ins und eine Absage durch" @click="simulateShiftStart(shift)">
+      <button v-if="demo" type="button" class="inline-flex items-center gap-1.5 rounded-full border border-dashed border-light-outline px-3 py-1.5 font-label text-label-sm text-light-on-surface-variant hover:bg-light-surface-container-low" title="Nur in der Demo: spielt Check-ins und eine Absage durch" @click="simulateShiftStart(shift)">
         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">play_circle</span>Demo: Schichtbeginn simulieren
       </button>
     </div>

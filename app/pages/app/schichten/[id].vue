@@ -15,8 +15,8 @@ const v = venue(e.venueId)
 // Students only see shifts they were invited to.
 const inv = computed(() => invitations.value.find(i => i.shiftId === shift.id && i.studentId === me.value?.id))
 // Answer, then scroll up so the result banner is in view.
-function answer(accept: boolean) {
-  respond(shift, me.value!.id, accept)
+async function answer(accept: boolean) {
+  await respond(shift, me.value!.id, accept)
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 const free = computed(() => shift.places - filled(shift))

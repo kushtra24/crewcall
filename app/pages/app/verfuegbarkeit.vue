@@ -5,7 +5,7 @@ import type { DaySlot, WeekAvailability, Weekday } from '#shared/types/crewcall'
 definePageMeta({ layout: 'student' })
 
 const { me } = useMe()
-const { invitations, shifts, event } = useCrew()
+const { invitations, shifts, event, updateStudent } = useCrew()
 if (!me.value) navigateTo('/app/login', { replace: true })
 
 const dayNames = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
@@ -68,17 +68,15 @@ function copyLastWeek() {
   saved.value = undefined
 }
 
-function save() {
+async function save() {
   const s = me.value!
   const kw = `KW ${isoWeekNumber(monday.value)}`
   if (asStandard.value) {
-    s.availability = clone(draft.value)
-    const { [monday.value]: _, ...rest } = s.availabilityByWeek ?? {}
-    s.availabilityByWeek = rest
+    await updateStudent(s.id, { availability: clone(draft.value), dropWeek: monday.value })
     saved.value = `Als Standardwoche gespeichert (gilt ab ${kw} für alle Wochen ohne eigene Angabe)`
   }
   else {
-    s.availabilityByWeek = { ...s.availabilityByWeek, [monday.value]: clone(draft.value) }
+    await updateStudent(s.id, { availability: clone(draft.value), week: monday.value })
     saved.value = `Verfügbarkeit für ${kw} gespeichert`
   }
   dirty.value = false

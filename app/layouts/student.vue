@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { crewError } = useCrew()
 const route = useRoute()
 const { me } = useMe()
 const nav = [
@@ -17,6 +18,11 @@ const nav = [
     </p>
 
     <div class="mx-auto flex min-h-screen max-w-md flex-col" :class="{ 'pb-24': me }">
+      <p v-if="crewError" role="alert" class="sticky top-0 z-40 flex items-center gap-2 bg-status-cancelled-bg px-5 py-2.5 text-body-sm text-on-status-cancelled-bg">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">error</span>
+        <span class="flex-1">Nicht gespeichert: {{ crewError }}</span>
+        <button type="button" aria-label="Meldung schließen" class="material-symbols-outlined text-[18px]" @click="crewError = undefined">close</button>
+      </p>
       <slot />
     </div>
 

@@ -3,7 +3,7 @@ import type { City } from '#shared/types/crewcall'
 
 const route = useRoute()
 const router = useRouter()
-const { events, clients, team, eventSummary, venue, client } = useCrew()
+const { events, clients, team, eventSummary, venue, client, createEvent, busy } = useCrew()
 
 const cities: City[] = ['Wien', 'Salzburg', 'Linz', 'Graz']
 const q = ref('')
@@ -67,17 +67,15 @@ function openDialog() {
   dialog.value?.showModal()
 }
 
-function save() {
-  const id = `e${Date.now()}`
+async function save() {
   const { contactId, contactText, ...rest } = form
-  events.push({
-    id,
+  const e = await createEvent({
     ...rest,
     name: form.name.trim(),
     contact: contactId === CLIENT_CONTACT ? { kind: 'client', text: contactText.trim() } : { kind: 'team', memberId: contactId },
   })
   dialog.value?.close()
-  navigateTo(`/events/${id}`)
+  navigateTo(`/events/${e.id}`)
 }
 
 onMounted(() => {
@@ -217,7 +215,7 @@ const chip = (active: boolean) => active
 
         <footer class="flex items-center justify-end gap-3 border-t border-light-outline-variant/30 pt-4">
           <button type="button" class="rounded-full border border-light-outline-variant px-5 py-2.5 font-label text-label-md hover:bg-light-surface-container-low" @click="dialog?.close()">Abbrechen</button>
-          <button type="submit" class="rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-md text-on-ink-navy shadow-sm hover:bg-light-primary">Weiter zu Schichten</button>
+          <button type="submit" :disabled="busy > 0" class="rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-md text-on-ink-navy shadow-sm hover:bg-light-primary disabled:opacity-40">Weiter zu Schichten</button>
         </footer>
       </form>
     </dialog>

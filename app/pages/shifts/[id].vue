@@ -76,8 +76,8 @@ const manual = computed(() => {
   return manualAll.value.slice(start, start + PAGE_SIZE)
 })
 
-function send() {
-  invite(shift, selected.value)
+async function send() {
+  await invite(shift, selected.value)
   selected.value = []
 }
 

@@ -70,6 +70,7 @@ export interface CrewEvent {
   dresscode: string
   meetingPoint: string // where and when to report
   contact: EventContact
+  demo?: boolean // seeded test event: replies and check-ins are simulated
 }
 
 export interface Shift {

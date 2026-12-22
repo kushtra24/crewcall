@@ -33,8 +33,8 @@ const noticeClass: Record<Tone, string> = {
   cancelled: 'bg-status-cancelled-bg text-on-status-cancelled-bg',
   pending: 'bg-status-pending-bg text-on-status-pending-bg',
 }
-function answer(m: { i: Invitation, sh: typeof shifts[number], e: { name: string } }, accept: boolean) {
-  respond(m.sh, m.i.studentId, accept)
+async function answer(m: { i: Invitation, sh: typeof shifts[number], e: { name: string } }, accept: boolean) {
+  await respond(m.sh, m.i.studentId, accept)
   const status = invitations.value.find(i => i.id === m.i.id)!.status
   notice.value = status === 'accepted' ? { tone: 'confirmed', text: `Du bist dabei: ${m.e.name}. Alle Infos unter Details.` }
     : status === 'full' ? { tone: 'cancelled', text: `Leider zu spät: ${m.e.name} ist schon voll besetzt.` }

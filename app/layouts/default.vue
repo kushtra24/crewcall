@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { crewError } = useCrew()
 import { PLANNER_KEY } from '~/middleware/auth.global'
 
 const route = useRoute()
@@ -77,6 +78,11 @@ function logout() {
     </aside>
 
     <div class="flex min-w-0 flex-1 flex-col">
+      <p v-if="crewError" role="alert" class="sticky top-0 z-40 flex items-center gap-2 bg-status-cancelled-bg px-5 py-2.5 text-body-sm text-on-status-cancelled-bg">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">error</span>
+        <span class="flex-1">Nicht gespeichert: {{ crewError }}</span>
+        <button type="button" aria-label="Meldung schließen" class="material-symbols-outlined text-[18px]" @click="crewError = undefined">close</button>
+      </p>
       <slot />
     </div>
   </div>

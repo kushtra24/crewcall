@@ -1,9 +1,8 @@
-import type { Client, CrewEvent, Invitation, InvitationStatus, OnSiteStatus, Qualification, QualificationRequest, Shift, Student, TeamMember, Venue } from '#shared/types/crewcall'
+import type { Client, CrewEvent, Invitation, InvitationStatus, OnSiteStatus, Qualification, QualificationRequest, Shift, Student, TeamMember, Venue, WeekAvailability } from '#shared/types/crewcall'
 import type { Tone } from '~/components/StatusPill.vue'
 
-// Module-level state, filled once from the database by loadCrew() (app/plugins/crew.client.ts).
-// ponytail: reads come from Supabase; changes (invite, respond, approve, new client …) still live in memory
-// and are gone after a reload. Next: write them through server routes, then realtime for the live column.
+// Module-level state, loaded from the database by loadCrew() (app/plugins/crew.client.ts).
+// Every change goes through a server route (server/api) and the saved row comes back into this state.
 const invitations = ref<Invitation[]>([])
 // reactive arrays: pages keep using shifts.filter(...), and push() updates every page
 const shifts = reactive<Shift[]>([])
@@ -14,17 +13,65 @@ const venues = reactive<Venue[]>([])
 const team = reactive<TeamMember[]>([])
 const requests = ref<QualificationRequest[]>([])
 
+/** Last failed save, shown as a banner by the layouts. */
+const crewError = ref<string>()
+/** A save is running: forms disable their submit button so nothing is created twice. */
+const busy = ref(0)
+
+async function api<T>(url: string, method: 'POST' | 'PATCH', body: unknown): Promise<T> {
+  busy.value++
+  try {
+    crewError.value = undefined
+    return await $fetch<T>(url, { method, body: body as Record<string, unknown> })
+  }
+  catch (err: any) {
+    crewError.value = err?.data?.statusMessage ?? err?.statusMessage ?? 'Speichern fehlgeschlagen'
+    throw err
+  }
+  finally {
+    busy.value--
+  }
+}
+
+/** Merge rows into a list by id, updating objects in place: pages hold references to them (e.g. the open shift). */
+function put<T extends { id: string }>(list: T[], rows: T[], prune = false) {
+  const incoming = new Set(rows.map(r => r.id))
+  if (prune) for (let i = list.length - 1; i >= 0; i--) if (!incoming.has(list[i]!.id)) list.splice(i, 1)
+  const current = new Map(list.map(x => [x.id, x]))
+  for (const row of rows) {
+    const cur = current.get(row.id) as Record<string, unknown> | undefined
+    if (!cur) {
+      list.push(row)
+      continue
+    }
+    for (const k of Object.keys(cur)) if (!(k in row)) delete cur[k] // e.g. onSite cleared
+    Object.assign(cur, row)
+  }
+}
+
 export async function loadCrew() {
   const d = await $fetch('/api/crew')
-  invitations.value = d.invitations
-  requests.value = d.requests
-  const fill = <T>(target: T[], rows: T[]) => target.splice(0, target.length, ...rows)
-  fill(shifts, d.shifts)
-  fill(events, d.events)
-  fill(students, d.students)
-  fill(clients, d.clients)
-  fill(venues, d.venues)
-  fill(team, d.team)
+  put(invitations.value, d.invitations, true)
+  put(requests.value, d.requests, true)
+  put(shifts, d.shifts, true)
+  put(events, d.events, true)
+  put(students, d.students, true)
+  put(clients, d.clients, true)
+  put(venues, d.venues, true)
+  put(team, d.team, true)
+}
+
+// Replies, check-ins and requests from other people (students on their phones, other planners).
+// ponytail: polling every 4 s while the tab is visible; Supabase Realtime once there are real logins.
+export function startLive() {
+  setInterval(async () => {
+    if (document.hidden) return
+    const d = await $fetch('/api/live').catch(() => undefined)
+    if (!d) return
+    put(invitations.value, d.invitations, true)
+    put(requests.value, d.requests, true)
+    requests.value.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }, 4000)
 }
 
 const sum = <T>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0)
@@ -50,66 +97,52 @@ export function useCrew() {
     return { start, end, f, p, status, roles, full: es.length > 0 && f >= p }
   }
 
-  /** Send invitations for a shift. In the demo, replies are simulated a few seconds later. */
-  function invite(shift: Shift, studentIds: string[]) {
-    const sentAt = new Date().toISOString()
-    for (const studentId of studentIds) {
-      invitations.value.push({ id: `i${Date.now()}-${studentId}`, shiftId: shift.id, studentId, status: 'invited', sentAt })
-      // ponytail: demo only. Real replies arrive from the Telegram bot webhook and call respond().
-      setTimeout(() => respond(shift, studentId, Math.random() < 0.75), 2000 + Math.random() * 8000)
-    }
+  const isDemo = (shift: Shift) => !!events.find(e => e.id === shift.eventId)?.demo
+
+  /** Send invitations for a shift. On demo events, replies are simulated a few seconds later. */
+  async function invite(shift: Shift, studentIds: string[]) {
+    const rows = await api<Invitation[]>('/api/invitations', 'POST', { shiftId: shift.id, studentIds })
+    put(invitations.value, rows)
+    if (!isDemo(shift)) return // real event: students answer in the app (later: Telegram buttons)
+    for (const r of rows) setTimeout(() => respond(shift, r.studentId, Math.random() < 0.75), 2000 + Math.random() * 8000)
   }
 
-  /** A student tapped Annehmen/Ablehnen. First come, first served; once full, everyone still waiting gets "full". */
-  function respond(shift: Shift, studentId: string, accept: boolean) {
-    const inv = invitations.value.find(i => i.shiftId === shift.id && i.studentId === studentId && i.status === 'invited')
-    if (!inv) return
-    inv.respondedAt = new Date().toISOString()
-    inv.status = !accept ? 'declined' : filled(shift) >= shift.places ? 'full' : 'accepted'
-    if (filled(shift) >= shift.places) {
-      for (const other of invitations.value.filter(i => i.shiftId === shift.id && i.status === 'invited')) {
-        other.status = 'full'
-        other.respondedAt = inv.respondedAt
-      }
-    }
+  /** A student tapped Annehmen/Ablehnen. First come, first served is decided by the database. */
+  async function respond(shift: Shift, studentId: string, accept: boolean) {
+    put(invitations.value, await api<Invitation[]>('/api/invitations/respond', 'POST', { shiftId: shift.id, studentId, accept }))
   }
 
   /** Student asks for a role or training; nothing changes for matching until a planner approves. */
-  function requestQualification(studentId: string, qualification: Qualification, note: string) {
-    requests.value.unshift({ id: `q${Date.now()}`, studentId, qualification, note, status: 'open', createdAt: new Date().toISOString() })
+  async function requestQualification(studentId: string, qualification: Qualification, note: string) {
+    const row = await api<QualificationRequest>('/api/requests', 'POST', { studentId, kind: qualification.kind, value: qualification.value, note })
+    requests.value.unshift(row)
   }
 
-  function decide(req: QualificationRequest, approve: boolean) {
-    req.status = approve ? 'approved' : 'rejected'
-    req.decidedAt = new Date().toISOString()
-    const s = students.find(x => x.id === req.studentId)
-    if (!approve || !s) return
-    const q = req.qualification
-    if (q.kind === 'role' && !s.roles.includes(q.value)) s.roles.push(q.value)
-    if (q.kind === 'training' && !s.trainings.includes(q.value)) s.trainings.push(q.value)
+  async function decide(req: QualificationRequest, approve: boolean) {
+    const d = await api<{ request: QualificationRequest, student: Student }>(`/api/requests/${req.id}`, 'POST', { approve })
+    put(requests.value, [d.request])
+    put(students, [d.student])
   }
 
-  function setOnSite(inv: Invitation, status: OnSiteStatus, lateMinutes?: number) {
-    inv.onSite = { status, at: new Date().toISOString(), lateMinutes }
+  async function setOnSite(inv: Invitation, status: OnSiteStatus, lateMinutes?: number) {
+    put(invitations.value, [await api<Invitation>(`/api/invitations/${inv.id}`, 'PATCH', { onSiteStatus: status, lateMinutes })])
   }
 
   /** Confirmed person drops out. The place is open again, so the shift shows up as needing a replacement. */
-  function withdraw(inv: Invitation, reason: string) {
-    inv.status = 'withdrawn'
-    inv.withdrawnReason = reason
-    inv.respondedAt = new Date().toISOString()
-    inv.onSite = undefined
+  async function withdraw(inv: Invitation, reason: string) {
+    put(invitations.value, [await api<Invitation>(`/api/invitations/${inv.id}`, 'PATCH', { withdrawnReason: reason })])
   }
 
   /**
-   * ponytail: demo only. Plays out a shift start in ~15 s: people report "unterwegs", arrive, start working,
+   * Demo events only. Plays out a shift start in ~15 s: people report "unterwegs", arrive, start working,
    * one runs late, one cancels. Live, each step is a Telegram button press ("Bin unterwegs", "Bin da").
    */
   function simulateShiftStart(shift: Shift) {
-    const team = invitations.value.filter(i => i.shiftId === shift.id && i.status === 'accepted')
-    team.forEach((inv, n) => {
+    if (!isDemo(shift)) return
+    const crew = invitations.value.filter(i => i.shiftId === shift.id && i.status === 'accepted')
+    crew.forEach((inv, n) => {
       const t = (s: number) => (s + n * 0.7) * 1000
-      if (n === 1 && team.length >= 3) {
+      if (n === 1 && crew.length >= 3) {
         setTimeout(() => withdraw(inv, 'Krank gemeldet (Telegram)'), t(3))
         return
       }
@@ -123,8 +156,45 @@ export function useCrew() {
     })
   }
 
+  async function createEvent(input: Omit<CrewEvent, 'id'>) {
+    const row = await api<CrewEvent>('/api/events', 'POST', input)
+    events.push(row)
+    return row
+  }
+
+  async function createShift(input: Omit<Shift, 'id'>) {
+    const row = await api<Shift>('/api/shifts', 'POST', input)
+    shifts.push(row)
+    return row
+  }
+
+  async function createClient(input: Omit<Client, 'id' | 'venueIds'> & { venues: Pick<Venue, 'name' | 'address' | 'city'>[] }) {
+    const d = await api<{ client: Client, venues: Venue[] }>('/api/clients', 'POST', input)
+    venues.push(...d.venues)
+    clients.push(d.client)
+    return d.client
+  }
+
+  async function createStudent(input: Pick<Student, 'firstName' | 'lastName' | 'city' | 'roles' | 'trainings'>) {
+    const row = await api<Student>('/api/students', 'POST', input)
+    students.push(row)
+    return row
+  }
+
+  /** availability + week (one week) or + dropWeek (new standard week), or telegramConnected. */
+  async function updateStudent(id: string, body: { availability?: WeekAvailability, week?: string, dropWeek?: string, telegramConnected?: true }) {
+    put(students, [await api<Student>(`/api/students/${id}`, 'PATCH', body)])
+  }
+
   return {
     team,
+    crewError,
+    busy,
+    createEvent,
+    createShift,
+    createClient,
+    createStudent,
+    updateStudent,
     setOnSite,
     withdraw,
     simulateShiftStart,

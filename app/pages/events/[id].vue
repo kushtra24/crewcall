@@ -3,7 +3,7 @@ import type { Role, Shift, Training } from '#shared/types/crewcall'
 import type { Tone } from '~/components/StatusPill.vue'
 
 const route = useRoute()
-const { events, shifts, students, invitations, count, venue, client } = useCrew()
+const { events, shifts, students, invitations, count, venue, client, createShift, busy } = useCrew()
 
 const found = events.find(x => x.id === route.params.id)
 if (!found) throw createError({ statusCode: 404, statusMessage: 'Event nicht gefunden', fatal: true })
@@ -50,12 +50,11 @@ function openDialog() {
   dialog.value?.showModal()
 }
 
-function save() {
+async function save() {
   const next = new Date(`${e.date}T00:00`)
   next.setDate(next.getDate() + 1)
   const endDate = form.end <= form.start ? next.toLocaleDateString('sv-SE') : e.date // ends after midnight
-  shifts.push({
-    id: `sh${Date.now()}`,
+  await createShift({
     eventId: e.id,
     role: form.role,
     start: `${e.date}T${form.start}`,
@@ -234,7 +233,7 @@ const input = 'w-full rounded-md border border-light-outline-variant bg-light-su
 
         <footer class="flex items-center justify-end gap-3 border-t border-light-outline-variant/30 pt-4">
           <button type="button" class="rounded-full border border-light-outline-variant px-5 py-2.5 font-label text-label-md hover:bg-light-surface-container-low" @click="dialog?.close()">Abbrechen</button>
-          <button type="submit" class="rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-md text-on-ink-navy shadow-sm hover:bg-light-primary">Schicht speichern</button>
+          <button type="submit" :disabled="busy > 0" class="rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-md text-on-ink-navy shadow-sm hover:bg-light-primary disabled:opacity-40">Schicht speichern</button>
         </footer>
       </form>
     </dialog>

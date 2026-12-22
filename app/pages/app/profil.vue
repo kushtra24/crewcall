@@ -4,7 +4,7 @@ import type { Qualification, Role, Training } from '#shared/types/crewcall'
 definePageMeta({ layout: 'student' })
 
 const { me, meId } = useMe()
-const { invitations, client, requests, requestQualification } = useCrew()
+const { invitations, client, requests, requestQualification, updateStudent, busy } = useCrew()
 if (!me.value) navigateTo('/app/login', { replace: true })
 
 const mine = computed(() => invitations.value.filter(i => i.studentId === me.value?.id))
@@ -14,12 +14,9 @@ const experience = computed(() => me.value
   : [])
 // ponytail: demo only. Live: deep link t.me/<bot>?start=<one-time token>, the bot webhook stores the chat id.
 const connecting = ref(false)
-function connectTelegram() {
+async function connectTelegram() {
   connecting.value = true
-  setTimeout(() => {
-    me.value!.telegramConnected = true
-    connecting.value = false
-  }, 1200)
+  await updateStudent(me.value!.id, { telegramConnected: true }).finally(() => (connecting.value = false))
 }
 
 function logout() {
@@ -44,8 +41,8 @@ function openRequest() {
   note.value = ''
   dialog.value?.showModal()
 }
-function sendRequest() {
-  requestQualification(me.value!.id, options.value[choice.value]!, note.value.trim())
+async function sendRequest() {
+  await requestQualification(me.value!.id, options.value[choice.value]!, note.value.trim())
   dialog.value?.close()
 }
 const requestStatus = {
@@ -187,7 +184,7 @@ const icon = 'material-symbols-outlined text-[20px] text-light-primary'
           <span class="font-label text-label-md">Erfahrung oder Nachweis (optional)</span>
           <textarea v-model="note" rows="3" placeholder="z. B. 2 Saisonen Hotelbar, Zertifikat bringe ich mit" class="w-full rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/30" />
         </label>
-        <button type="submit" class="rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-lg text-on-ink-navy shadow-sm hover:bg-light-primary">Anfrage senden</button>
+        <button type="submit" :disabled="busy > 0" class="rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-lg text-on-ink-navy shadow-sm hover:bg-light-primary disabled:opacity-40">Anfrage senden</button>
       </form>
     </dialog>
   </template>

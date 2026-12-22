@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { cityCenter } from '#shared/utils/match'
 import type { City, Role, Student, Training, Weekday } from '#shared/types/crewcall'
 
-const { students, invitations, shifts, event, client, requests, decide } = useCrew()
+const { students, invitations, shifts, event, client, requests, decide, createStudent, busy } = useCrew()
 
 const cities: City[] = ['Wien', 'Salzburg', 'Linz', 'Graz']
 const roles = Object.keys(roleLabel) as Role[]
@@ -112,22 +111,8 @@ function openDialog() {
   Object.assign(form, blank())
   dialog.value?.showModal()
 }
-function save() {
-  const id = `s${Date.now()}`
-  students.push({
-    id,
-    ...form,
-    roles: [...form.roles],
-    trainings: [...form.trainings],
-    ...cityCenter[form.city], // ponytail: city centre until we geocode the home address
-    rating: 0,
-    reliability: 1,
-    hoursThisMonth: 0,
-    telegramConnected: false,
-    availability: {}, // the person enters it themselves after joining the bot
-    shiftsByClient: {},
-    blockedByClients: [],
-  })
+async function save() {
+  const { id } = await createStudent({ ...form, roles: [...form.roles], trainings: [...form.trainings] })
   dialog.value?.close()
   q.value = ''
   city.value = role.value = training.value = day.value = ''
@@ -479,7 +464,7 @@ const th = 'px-3 py-3 font-label text-label-md text-light-on-surface-variant'
 
         <footer class="flex items-center justify-end gap-3 border-t border-light-outline-variant/30 pt-4">
           <button type="button" class="rounded-full border border-light-outline-variant px-5 py-2.5 font-label text-label-md hover:bg-light-surface-container-low" @click="dialog?.close()">Abbrechen</button>
-          <button type="submit" :disabled="!form.roles.length" class="rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-md text-on-ink-navy shadow-sm hover:bg-light-primary disabled:opacity-40">Anlegen</button>
+          <button type="submit" :disabled="!form.roles.length || busy > 0" class="rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-md text-on-ink-navy shadow-sm hover:bg-light-primary disabled:opacity-40">Anlegen</button>
         </footer>
       </form>
     </dialog>
