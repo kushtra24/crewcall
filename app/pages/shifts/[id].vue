@@ -32,7 +32,23 @@ const preselect = () => {
 }
 preselect()
 
-const mode = ref<'smart' | 'manual'>('smart')
+const mode = ref<'smart' | 'manual' | 'team'>(isFull.value ? 'team' : 'smart')
+const teamOpenId = ref<string>()
+const teamCount = computed(() => invitations.value.filter(i => i.shiftId === shift.id && i.status === 'accepted').length)
+// Click a confirmed name in the live column → its details in the team tab.
+function showInTeam(id: string) {
+  mode.value = 'team'
+  teamOpenId.value = id
+}
+function findReplacement() {
+  mode.value = 'smart'
+  preselect()
+}
+
+// "Warum?" panel per row, built only when opened.
+const busy = computed(() => busyStudents(shift, invitations.value, shifts))
+const explained = ref<string>()
+const toggleWhy = (id: string) => (explained.value = explained.value === id ? undefined : id)
 const q = ref('')
 const PAGE_SIZE = 10
 const page = ref(1)
@@ -42,14 +58,13 @@ watch(q, () => (page.value = 1))
 // shift stay findable but show their status instead of a checkbox, and sort to the end.
 const statusOf = computed(() => new Map(invitations.value.filter(i => i.shiftId === shift.id).map(i => [i.studentId, i.status])))
 const manualAll = computed(() => {
-  const busy = busyStudents(shift, invitations.value, shifts)
   const terms = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean)
   return students
     .filter((s) => {
       const text = `${s.firstName} ${s.lastName} ${s.city} ${s.roles.map(r => roleLabel[r]).join(' ')}`.toLowerCase()
       return terms.every(t => text.includes(t))
     })
-    .map(s => ({ s, status: statusOf.value.get(s.id), problems: fitProblems(shift, v, e.clientId, s, busy) }))
+    .map(s => ({ s, status: statusOf.value.get(s.id), problems: fitProblems(shift, v, e.clientId, s, busy.value) }))
     .sort((a, b) =>
       Number(!!a.status) - Number(!!b.status)
       || a.problems.length - b.problems.length
@@ -75,6 +90,7 @@ const groups: { status: InvitationStatus, label: string, tone: Tone }[] = [
   { status: 'accepted', label: 'Bestätigt', tone: 'confirmed' },
   { status: 'invited', label: 'Eingeladen', tone: 'invited' },
   { status: 'declined', label: 'Abgelehnt', tone: 'cancelled' },
+  { status: 'withdrawn', label: 'Abgesagt nach Zusage', tone: 'cancelled' },
   { status: 'full', label: 'Zu spät (voll)', tone: 'pending' },
 ]
 const live = computed(() => groups.map(g => ({
@@ -151,14 +167,14 @@ const chipGrey = 'rounded-full bg-light-surface-container-low px-2.5 py-0.5 font
         <div class="flex flex-col gap-4 border-b border-light-outline-variant/30 p-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="font-headline text-headline-md">{{ mode === 'smart' ? 'Vorgeschlagenes Personal' : 'Personalpool durchsuchen' }}</h2>
+              <h2 class="font-headline text-headline-md">{{ mode === 'team' ? 'Team am Einsatztag' : mode === 'smart' ? 'Vorgeschlagenes Personal' : 'Personalpool durchsuchen' }}</h2>
               <p class="text-body-sm text-light-on-surface-variant">
-                {{ mode === 'smart' ? `${suggestions.length} ${suggestions.length === 1 ? 'passende Person' : 'passende Personen'}, beste zuerst` : 'Auch Personen außerhalb der Vorschläge einladen' }}
+                {{ mode === 'team' ? 'Status, Kontakt und Absagen der bestätigten Personen' : mode === 'smart' ? `${suggestions.length} ${suggestions.length === 1 ? 'passende Person' : 'passende Personen'}, beste zuerst` : 'Auch Personen außerhalb der Vorschläge einladen' }}
               </p>
             </div>
             <div class="inline-flex items-center rounded-full border border-light-outline-variant/40 bg-light-surface-container p-1" role="tablist" aria-label="Auswahlmodus">
               <button
-                v-for="t in [{ k: 'smart', icon: 'auto_awesome', l: 'Vorschläge' }, { k: 'manual', icon: 'person_search', l: 'Manuell' }] as const" :key="t.k"
+                v-for="t in [{ k: 'smart', icon: 'auto_awesome', l: 'Vorschläge' }, { k: 'manual', icon: 'person_search', l: 'Manuell' }, { k: 'team', icon: 'groups', l: `Team (${teamCount})` }] as const" :key="t.k"
                 role="tab" type="button" :aria-selected="mode === t.k"
                 class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-label text-label-sm transition-colors"
                 :class="mode === t.k ? 'bg-ink-navy text-on-ink-navy' : 'text-light-on-surface-variant hover:text-light-on-surface'"
@@ -175,14 +191,16 @@ const chipGrey = 'rounded-full bg-light-surface-container-low px-2.5 py-0.5 font
               Nur wer Rolle und Schulung hat, an dem Tag verfügbar ist und höchstens {{ MAX_KM }} km entfernt wohnt. Gereiht nach Distanz, Erfahrung beim Kunden, Bewertung, Zuverlässigkeit und Stunden diesen Monat (faire Verteilung).
             </p>
           </div>
-          <label v-else class="relative">
+          <label v-else-if="mode === 'manual'" class="relative">
             <span class="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-light-on-surface-variant" aria-hidden="true">search</span>
             <span class="sr-only">Personalpool durchsuchen</span>
             <input v-model="q" type="search" placeholder="Name, Stadt oder Rolle suchen" class="w-full rounded-full border border-light-outline-variant/50 bg-light-surface-container-lowest py-2 pl-10 pr-4 text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary/30">
           </label>
         </div>
 
-        <div v-if="isFull" class="px-5 py-12 text-center text-body-md text-light-on-surface-variant">
+        <TeamBoard v-if="mode === 'team'" v-model:open-id="teamOpenId" :shift="shift" :now="now" @replace="findReplacement" />
+
+        <div v-else-if="isFull" class="px-5 py-12 text-center text-body-md text-light-on-surface-variant">
           Diese Schicht ist voll besetzt. Keine weiteren Einladungen nötig.
         </div>
 
@@ -205,35 +223,51 @@ const chipGrey = 'rounded-full bg-light-surface-container-low px-2.5 py-0.5 font
                 <div class="hidden h-1.5 w-16 overflow-hidden rounded-full bg-light-surface-container-high sm:block">
                   <div class="h-full rounded-full" :class="sug.score >= 85 ? 'bg-status-confirmed' : 'bg-light-primary-container'" :style="{ width: `${sug.score}%` }" />
                 </div>
-                <span class="w-9 text-right font-title text-title-sm text-light-primary tabular-nums">{{ sug.score }}%</span>
+                <button
+                  type="button" :aria-expanded="explained === sug.student.id" :aria-controls="`why-${sug.student.id}`"
+                  :aria-label="`Warum ${sug.score} %? Erklärung für ${sug.student.firstName} ${sug.student.lastName}`"
+                  class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 font-title text-title-sm text-light-primary tabular-nums hover:bg-light-surface-container-low"
+                  @click="toggleWhy(sug.student.id)"
+                >
+                  {{ sug.score }}%<span class="material-symbols-outlined text-[16px]" aria-hidden="true">{{ explained === sug.student.id ? 'expand_less' : 'info' }}</span>
+                </button>
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 pl-[4.75rem]">
               <span v-for="r in sug.reasons" :key="r" :class="r === 'Verfügbar' ? 'rounded-full bg-status-confirmed-bg px-2.5 py-0.5 font-label text-label-sm text-on-status-confirmed-bg' : chipGrey">{{ r }}</span>
               <span v-if="!sug.student.telegramConnected" class="rounded-full bg-status-invited-bg px-2.5 py-0.5 font-label text-label-sm text-on-status-invited-bg">Kein Telegram</span>
             </div>
+            <FitExplanation v-if="explained === sug.student.id" :id="`why-${sug.student.id}`" class="ml-[4.75rem]" :shift="shift" :venue="v" :client-id="e.clientId" :student="sug.student" :busy="busy" />
           </li>
         </ul>
 
         <div v-else>
           <p v-if="!manualAll.length" class="px-5 py-10 text-center text-body-md text-light-on-surface-variant">Niemand gefunden für „{{ q }}“.</p>
           <ul class="divide-y divide-light-outline-variant/30">
-            <li v-for="m in manual" :key="m.s.id" class="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-light-surface-container-low/50">
-              <label class="flex min-w-0 flex-1 items-center gap-3" :class="m.status ? 'cursor-default' : 'cursor-pointer'">
-                <input v-model="selected" type="checkbox" :value="m.s.id" :disabled="!!m.status" class="h-4 w-4 shrink-0 accent-ink-navy disabled:opacity-30">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-light-surface-container font-label text-label-md text-light-on-surface-variant">{{ initials(m.s) }}</span>
-                <span class="min-w-0">
-                  <span class="block truncate font-title text-title-sm">{{ m.s.firstName }} {{ m.s.lastName }}</span>
-                  <span class="block text-body-sm text-light-on-surface-variant">{{ m.s.city }} · {{ m.s.roles.map(r => roleLabel[r]).join(', ') }}</span>
-                </span>
-              </label>
-              <div class="flex flex-wrap justify-end gap-1.5">
-                <StatusPill v-if="m.status" :tone="groups.find(g => g.status === m.status)!.tone" :label="groups.find(g => g.status === m.status)!.label" />
-                <template v-else>
-                  <span v-if="!m.problems.length" class="rounded-full bg-status-confirmed-bg px-2.5 py-0.5 font-label text-label-sm text-on-status-confirmed-bg">Passt</span>
-                  <span v-for="p in m.problems" :key="p" class="rounded-full bg-status-cancelled-bg px-2.5 py-0.5 font-label text-label-sm text-on-status-cancelled-bg">{{ p }}</span>
-                </template>
+            <li v-for="m in manual" :key="m.s.id" class="flex flex-col gap-2.5 px-5 py-3.5 transition-colors hover:bg-light-surface-container-low/50">
+              <div class="flex items-center justify-between gap-3">
+                <label class="flex min-w-0 flex-1 items-center gap-3" :class="m.status ? 'cursor-default' : 'cursor-pointer'">
+                  <input v-model="selected" type="checkbox" :value="m.s.id" :disabled="!!m.status" class="h-4 w-4 shrink-0 accent-ink-navy disabled:opacity-30">
+                  <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-light-surface-container font-label text-label-md text-light-on-surface-variant">{{ initials(m.s) }}</span>
+                  <span class="min-w-0">
+                    <span class="block truncate font-title text-title-sm">{{ m.s.firstName }} {{ m.s.lastName }}</span>
+                    <span class="block text-body-sm text-light-on-surface-variant">{{ m.s.city }} · {{ m.s.roles.map(r => roleLabel[r]).join(', ') }}</span>
+                  </span>
+                </label>
+                <div class="flex flex-wrap justify-end gap-1.5">
+                  <StatusPill v-if="m.status" :tone="groups.find(g => g.status === m.status)!.tone" :label="groups.find(g => g.status === m.status)!.label" />
+                  <button
+                    v-else type="button" :aria-expanded="explained === m.s.id" :aria-controls="`why-${m.s.id}`"
+                    :aria-label="`${m.problems.length ? m.problems.join(', ') : 'Passt'}. Erklärung für ${m.s.firstName} ${m.s.lastName} anzeigen`"
+                    class="flex flex-wrap justify-end gap-1.5 rounded-full hover:opacity-80" @click="toggleWhy(m.s.id)"
+                  >
+                    <span v-if="!m.problems.length" class="rounded-full bg-status-confirmed-bg px-2.5 py-0.5 font-label text-label-sm text-on-status-confirmed-bg">Passt</span>
+                    <span v-for="p in m.problems" :key="p" class="rounded-full bg-status-cancelled-bg px-2.5 py-0.5 font-label text-label-sm text-on-status-cancelled-bg">{{ p }}</span>
+                    <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">{{ explained === m.s.id ? 'expand_less' : 'info' }}</span>
+                  </button>
+                </div>
               </div>
+              <FitExplanation v-if="explained === m.s.id && !m.status" :id="`why-${m.s.id}`" class="ml-[3.25rem]" :shift="shift" :venue="v" :client-id="e.clientId" :student="m.s" :busy="busy" />
             </li>
           </ul>
           <nav v-if="manualAll.length > PAGE_SIZE" aria-label="Seiten" class="flex items-center justify-between gap-3 border-t border-light-outline-variant/30 px-5 py-3">
@@ -252,7 +286,7 @@ const chipGrey = 'rounded-full bg-light-surface-container-low px-2.5 py-0.5 font
           </nav>
         </div>
 
-        <footer v-if="!isFull" class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-light-outline-variant/40 bg-light-surface-container-lowest px-5 py-4">
+        <footer v-if="!isFull && mode !== 'team'" class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-light-outline-variant/40 bg-light-surface-container-lowest px-5 py-4">
           <div>
             <p class="font-title text-title-sm tabular-nums">{{ selected.length }} ausgewählt</p>
             <p v-if="selected.length && selected.length < open" class="text-body-sm text-status-invited">Weniger als offene Plätze. Nicht alle sagen zu.</p>
@@ -279,9 +313,22 @@ const chipGrey = 'rounded-full bg-light-surface-container-low px-2.5 py-0.5 font
         <div v-for="g in live.filter(g => g.items.length)" :key="g.status" class="flex flex-col gap-2.5 border-t border-light-outline-variant/30 pt-3 first-of-type:border-t-0 first-of-type:pt-0">
           <StatusPill :tone="g.tone" :label="`${g.label} (${g.items.length})`" class="self-start" />
           <TransitionGroup tag="ul" name="live" class="flex flex-col gap-2" aria-live="polite">
-            <li v-for="x in g.items" :key="x.i.id" class="flex items-center justify-between gap-2 rounded-md bg-light-surface-container-low/60 px-3 py-2">
-              <span class="truncate text-body-sm">{{ x.s.firstName }} {{ x.s.lastName }}</span>
-              <span class="shrink-0 font-label text-label-sm text-light-on-surface-variant tabular-nums">{{ fmtAgo(x.i.respondedAt ?? x.i.sentAt, now) }}</span>
+            <li v-for="x in g.items" :key="x.i.id">
+              <button
+                v-if="g.status === 'accepted'" type="button" :title="`${x.s.firstName}: Status und Kontakt anzeigen`"
+                class="flex w-full items-center justify-between gap-2 rounded-md bg-light-surface-container-low/60 px-3 py-2 text-left hover:bg-light-surface-container"
+                @click="showInTeam(x.i.id)"
+              >
+                <span class="truncate text-body-sm">{{ x.s.firstName }} {{ x.s.lastName }}</span>
+                <span v-if="x.i.onSite" class="inline-flex shrink-0 items-center gap-1 font-label text-label-sm" :class="onSiteLabel[x.i.onSite.status].tone === 'cancelled' ? 'text-status-cancelled' : onSiteLabel[x.i.onSite.status].tone === 'confirmed' ? 'text-status-confirmed' : 'text-status-invited'">
+                  <span class="material-symbols-outlined text-[15px]" aria-hidden="true">{{ onSiteLabel[x.i.onSite.status].icon }}</span>{{ onSiteLabel[x.i.onSite.status].label }}
+                </span>
+                <span v-else class="shrink-0 font-label text-label-sm text-light-on-surface-variant tabular-nums">{{ fmtAgo(x.i.respondedAt ?? x.i.sentAt, now) }}</span>
+              </button>
+              <div v-else class="flex items-center justify-between gap-2 rounded-md bg-light-surface-container-low/60 px-3 py-2">
+                <span class="truncate text-body-sm">{{ x.s.firstName }} {{ x.s.lastName }}</span>
+                <span class="shrink-0 font-label text-label-sm text-light-on-surface-variant tabular-nums">{{ fmtAgo(x.i.respondedAt ?? x.i.sentAt, now) }}</span>
+              </div>
             </li>
           </TransitionGroup>
         </div>

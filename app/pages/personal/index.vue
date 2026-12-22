@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { cityCenter } from '#shared/demo/data'
-import type { City, DaySlot, Role, Student, Training, Weekday } from '#shared/types/crewcall'
+import type { City, Role, Student, Training, Weekday } from '#shared/types/crewcall'
 
 const { students, invitations, shifts, event, client, requests, decide } = useCrew()
 
@@ -8,7 +8,6 @@ const cities: City[] = ['Wien', 'Salzburg', 'Linz', 'Graz']
 const roles = Object.keys(roleLabel) as Role[]
 const trainings = Object.keys(trainingLabel) as Training[]
 const days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
-const slotLabel: Record<DaySlot, string> = { vormittag: 'Vormittag', nachmittag: 'Nachmittag', abend: 'Abend', nacht: 'Nacht' }
 
 // Filters
 const q = ref('')
@@ -67,7 +66,28 @@ const pageNumbers = computed(() => {
 
 // Profile drawer
 const selectedId = ref<string>()
+// Deep link from other pages: /personal?person=s12 opens that profile on its page.
+const route = useRoute()
+onMounted(() => {
+  const id = route.query.person
+  if (typeof id !== 'string' || !students.some(s => s.id === id)) return
+  selectedId.value = id
+  nextTick(() => (page.value = Math.floor(rows.value.findIndex(s => s.id === id) / PAGE_SIZE) + 1))
+})
 const selected = computed(() => students.find(s => s.id === selectedId.value))
+const papers = computed(() => selected.value && fakePapers(selected.value))
+// Street stays hidden until asked for, and hides again when another person is opened.
+// ponytail: client-side only; live, the API returns the full address only to permitted roles and logs the access.
+const showStreet = ref(false)
+watch(selectedId, () => (showStreet.value = false))
+const idTone = computed(() => {
+  if (!papers.value) return
+  const days = (new Date(papers.value.idValidUntil).getTime() - Date.now()) / 86_400_000
+  return !papers.value.idVerified ? { tone: 'invited', label: 'Nicht geprüft' } as const
+    : days < 0 ? { tone: 'cancelled', label: 'Abgelaufen' } as const
+      : days < 60 ? { tone: 'invited', label: 'Läuft bald ab' } as const
+        : { tone: 'confirmed', label: 'Geprüft' } as const
+})
 const initials = (s: Student) => `${s.firstName[0]}${s.lastName[0]}`
 const upcoming = computed(() => {
   if (!selected.value) return []
@@ -294,6 +314,47 @@ const th = 'px-3 py-3 font-label text-label-md text-light-on-surface-variant'
             {{ selected.telegramConnected ? 'Telegram verbunden' : 'Telegram nicht verbunden: bekommt keine Einladungen' }}
           </span>
         </div>
+      </section>
+
+      <section v-if="papers && idTone" class="flex flex-col gap-2">
+        <h3 class="font-title text-title-sm">Unterlagen</h3>
+        <dl class="flex flex-col gap-2.5 text-body-sm">
+          <div class="flex flex-col gap-0.5">
+            <dt class="font-label text-label-sm text-light-on-surface-variant">Adresse</dt>
+            <dd class="flex flex-col items-start">
+              <span>{{ showStreet ? papers.street : '•••••••• ••' }}, {{ papers.zip }} {{ selected.city }}</span>
+              <button type="button" class="font-label text-label-sm text-light-primary hover:underline" :aria-pressed="showStreet" @click="showStreet = !showStreet">
+                {{ showStreet ? 'Verbergen' : 'Straße anzeigen' }}
+              </button>
+            </dd>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <dt class="font-label text-label-sm text-light-on-surface-variant">Bankverbindung</dt>
+            <dd class="flex flex-col items-start">
+              <span class="whitespace-nowrap font-mono tabular-nums" :aria-label="`IBAN endet auf ${papers.ibanLast4}`">AT•• •••• •••• •••• {{ papers.ibanLast4 }}</span>
+              <span class="text-light-on-surface-variant">Voll nur für die Lohnverrechnung sichtbar</span>
+            </dd>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <dt class="font-label text-label-sm text-light-on-surface-variant">Ausweis</dt>
+            <dd class="flex flex-wrap items-center gap-2">
+              <StatusPill :tone="idTone.tone" :label="idTone.label" />
+              <span>{{ papers.idType }} · gültig bis <span class="tabular-nums">{{ fmtDate(papers.idValidUntil) }}</span></span>
+            </dd>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <dt class="font-label text-label-sm text-light-on-surface-variant">Rahmenvertrag</dt>
+            <dd class="flex flex-col items-start">
+              <a
+                href="/demo/rahmenvertrag.html"
+                target="_blank" rel="noopener" class="inline-flex items-center gap-1 font-label text-label-md text-light-primary hover:underline"
+              >
+                Vertrag öffnen<span class="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
+              </a>
+              <span class="text-light-on-surface-variant">unterschrieben am <span class="tabular-nums">{{ fmtDate(papers.contractSigned) }}</span></span>
+            </dd>
+          </div>
+        </dl>
       </section>
 
       <section v-if="openFor(selected.id).length" class="flex flex-col gap-2.5 rounded-md border border-status-invited/30 bg-status-invited-bg/60 p-3">

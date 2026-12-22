@@ -1,26 +1,5 @@
-import type { ClientType, Qualification, Role, Student, Training } from '#shared/types/crewcall'
-
-export const roleLabel: Record<Role, string> = {
-  service: 'Service',
-  bar: 'Bar',
-  kueche: 'Küche',
-  empfang: 'Empfang',
-  logistik: 'Logistik',
-}
-
-export const roleIcon: Record<Role, string> = {
-  service: 'restaurant',
-  bar: 'local_bar',
-  kueche: 'skillet',
-  empfang: 'badge',
-  logistik: 'local_shipping',
-}
-
-export const trainingLabel: Record<Training, string> = {
-  hygiene: 'Hygieneschulung',
-  bar: 'Barschulung',
-  wein: 'Weinkunde',
-}
+import type { ClientType, OnSiteStatus, Qualification, Student } from '#shared/types/crewcall'
+import { roleLabel, trainingLabel } from '#shared/utils/labels'
 
 export const fmtEuro = (n: number) => n.toLocaleString('de-AT', { style: 'currency', currency: 'EUR' })
 
@@ -47,6 +26,23 @@ export const fakePhone = (s: Student) => {
 }
 export const fakeEmail = (s: Student) => `${s.firstName}.${s.lastName}@studierende.example`.toLowerCase()
 
+const zip: Record<Student['city'], string> = { Wien: '1070', Salzburg: '5020', Linz: '4020', Graz: '8010' }
+const dayISO = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+/** Onboarding papers. ponytail: derived from the id like fakePhone; real ones come from sign-up and the HR system. */
+export const fakePapers = (s: Student) => {
+  const n = Number(s.id.replace(/\D/g, '')) || 1
+  return {
+    street: `${['Lindengasse', 'Bahnhofstraße', 'Gartenweg', 'Schulgasse', 'Feldstraße'][n % 5]} ${n % 40 + 1}`,
+    zip: zip[s.city],
+    ibanLast4: String(n * 7919 % 9000 + 1000),
+    contractSigned: dayISO(-(n * 37 % 700) - 20),
+    idType: n % 3 ? 'Reisepass' : 'Personalausweis',
+    idVerified: n % 11 !== 0, // every 11th still waiting for the check
+    // mostly years ahead; every 13th expires within weeks, every 17th already expired
+    idValidUntil: dayISO(n % 17 === 0 ? -(n % 60) - 5 : n % 13 === 0 ? n % 40 + 10 : n * 53 % 2500 + 200),
+  }
+}
+
 export const qualLabel = (q: Qualification) => q.kind === 'role' ? `Rolle: ${roleLabel[q.value]}` : trainingLabel[q.value]
 
 export const clientTypeLabel: Record<ClientType, string> = {
@@ -56,4 +52,12 @@ export const clientTypeLabel: Record<ClientType, string> = {
   kongress: 'Kongress & Messe',
   firma: 'Unternehmen',
   privat: 'Privatkunde',
+}
+
+export const onSiteLabel: Record<OnSiteStatus | 'zugesagt', { label: string, icon: string, tone: 'confirmed' | 'invited' | 'cancelled' | 'pending' }> = {
+  zugesagt: { label: 'Zugesagt', icon: 'schedule', tone: 'pending' },
+  unterwegs: { label: 'Unterwegs', icon: 'directions_walk', tone: 'invited' },
+  verspaetet: { label: 'Verspätet', icon: 'running_with_errors', tone: 'cancelled' },
+  angekommen: { label: 'Am Treffpunkt', icon: 'pin_drop', tone: 'confirmed' },
+  arbeitet: { label: 'Im Einsatz', icon: 'work', tone: 'confirmed' },
 }

@@ -28,6 +28,7 @@ const badge = computed(() => {
   switch (inv.value?.status) {
     case 'accepted': return { tone: 'confirmed', label: 'Bestätigt' } as const
     case 'declined': return { tone: 'pending', label: 'Abgelehnt' } as const
+    case 'withdrawn': return { tone: 'cancelled', label: 'Abgesagt' } as const
     case 'full': return { tone: 'cancelled', label: 'Voll' } as const
     default: return { tone: 'invited', label: free.value === 1 ? 'noch 1 Platz frei' : `noch ${free.value} Plätze frei` } as const
   }
@@ -35,6 +36,7 @@ const badge = computed(() => {
 const banner = computed(() => {
   switch (inv.value?.status) {
     case 'accepted': return { icon: 'check_circle', text: 'Du bist dabei. Die Bestätigung kommt auch per Telegram.', cls: 'bg-status-confirmed-bg text-on-status-confirmed-bg border-status-confirmed/20' }
+    case 'withdrawn': return { icon: 'event_busy', text: 'Du hast diese Schicht abgesagt. Die Disposition sucht Ersatz.', cls: 'bg-status-cancelled-bg text-on-status-cancelled-bg border-status-cancelled/20' }
     case 'declined': return { icon: 'info', text: 'Du hast diese Schicht abgelehnt.', cls: 'bg-status-pending-bg text-on-status-pending-bg border-status-pending/20' }
     case 'full': return { icon: 'event_busy', text: 'Diese Schicht ist leider bereits voll.', cls: 'bg-status-cancelled-bg text-on-status-cancelled-bg border-status-cancelled/20' }
     default: return undefined

@@ -1,4 +1,5 @@
 import type { DaySlot, Invitation, Shift, Student, Suggestion, Venue, WeekAvailability, Weekday } from '../types/crewcall'
+import { roleLabel, slotLabel, trainingLabel, weekdayLabel } from './labels.ts'
 
 export function slotOf(start: string): { day: Weekday, slot: DaySlot } {
   const d = new Date(start)
@@ -56,8 +57,21 @@ export function fitProblems(shift: Shift, venue: Venue, clientId: string, s: Stu
   return problems
 }
 
+/** The 0–100 score as its parts: distance 30, client experience 20, rating 20, reliability 15, fairness 15. */
+export function scoreParts(s: Student, venue: Venue, clientId: string) {
+  const km = distanceKm(s, venue)
+  const atClient = s.shiftsByClient[clientId] ?? 0
+  return [
+    { label: 'Entfernung', points: Math.max(0, 30 - km), max: 30, detail: `${Math.round(km)} km zum Einsatzort, je km 1 Punkt weniger` },
+    { label: 'Erfahrung beim Kunden', points: Math.min(atClient, 5) * 4, max: 20, detail: atClient ? `${atClient}× bei diesem Kunden gearbeitet, 4 Punkte je Einsatz (bis 5)` : 'Noch nie bei diesem Kunden' },
+    { label: 'Bewertung', points: (s.rating / 5) * 20, max: 20, detail: `★ ${s.rating.toFixed(1)} von 5` },
+    { label: 'Zuverlässigkeit', points: s.reliability * 15, max: 15, detail: `${Math.round(s.reliability * 100)} % der Schichten wie vereinbart gearbeitet` },
+    { label: 'Faire Verteilung', points: Math.max(0, 15 - s.hoursThisMonth / 8), max: 15, detail: `${s.hoursThisMonth} Std. diesen Monat, weniger Stunden = mehr Punkte` },
+  ]
+}
+
 /**
- * Hard filters (fitProblems), then a 0–100 score: distance 30, client experience 20, rating 20, reliability 15, fairness 15.
+ * Hard filters (fitProblems), then the score from scoreParts.
  * ponytail: fixed weights, make them configurable per agency if planners ask for it.
  */
 export function suggestStaff(
@@ -75,13 +89,7 @@ export function suggestStaff(
     .map((s) => {
       const km = distanceKm(s, venue)
       const atClient = s.shiftsByClient[clientId] ?? 0
-      const score
-        = Math.max(0, 30 - km)
-        + Math.min(atClient, 5) * 4
-        + (s.rating / 5) * 20
-        + s.reliability * 15
-        + Math.max(0, 15 - s.hoursThisMonth / 8)
-
+      const score = scoreParts(s, venue, clientId).reduce((n, p) => n + p.points, 0)
       const reasons = [`${Math.round(km)} km entfernt`, 'Verfügbar']
       if (atClient) reasons.push(`${atClient}× bei diesem Kunden`)
       reasons.push(`★ ${s.rating.toFixed(1)}`)
@@ -89,4 +97,29 @@ export function suggestStaff(
       return { student: s, score: Math.round(score), reasons }
     })
     .sort((a, b) => b.score - a.score)
+}
+
+/**
+ * Plain-language "why" for one student and one shift: every hard rule with its outcome, plus the score parts
+ * if the student fits. Rule-based, so it is exact and costs nothing; called only when a planner opens it.
+ */
+export function explainFit(shift: Shift, venue: Venue, clientId: string, s: Student, busy: Set<string>) {
+  const { day, slot } = slotOf(shift.start)
+  const km = Math.round(distanceKm(s, venue))
+  const own = s.availabilityByWeek?.[weekOf(shift.start)]
+  const slots = (own ?? s.availability)[day] ?? []
+  const missing = shift.requiredTrainings.filter(t => !s.trainings.includes(t))
+  const when = `${weekdayLabel[day]} ${slotLabel[slot]}`
+  const source = own ? 'Angabe für diese Woche' : 'Standardwoche'
+
+  const checks = [
+    { label: 'Rolle', ok: s.roles.includes(shift.role), detail: s.roles.includes(shift.role) ? `${roleLabel[shift.role]} ist freigegeben` : `Gesucht: ${roleLabel[shift.role]}. Freigegeben: ${s.roles.map(r => roleLabel[r]).join(', ')}` },
+    { label: 'Schulung', ok: !missing.length, detail: !shift.requiredTrainings.length ? 'Keine nötig' : missing.length ? `Fehlt: ${missing.map(t => trainingLabel[t]).join(', ')}` : `${shift.requiredTrainings.map(t => trainingLabel[t]).join(', ')} vorhanden` },
+    { label: 'Verfügbarkeit', ok: slots.includes(slot), detail: slots.includes(slot) ? `${when} eingetragen (${source})` : `${when} nicht eingetragen${slots.length ? `, nur ${slots.map(x => slotLabel[x]).join(', ')}` : ''} (${source})` },
+    { label: 'Andere Schicht', ok: !busy.has(s.id), detail: busy.has(s.id) ? 'Schon für eine Schicht zur selben Zeit bestätigt' : 'Keine Überschneidung' },
+    { label: 'Kunde', ok: !s.blockedByClients.includes(clientId), detail: s.blockedByClients.includes(clientId) ? 'Vom Kunden gesperrt' : 'Nicht gesperrt' },
+    { label: 'Entfernung', ok: km <= MAX_KM, detail: `${km} km, erlaubt bis ${MAX_KM} km` },
+  ]
+  const fits = checks.every(c => c.ok)
+  return { fits, checks, parts: fits ? scoreParts(s, venue, clientId) : [] }
 }

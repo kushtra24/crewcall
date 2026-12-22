@@ -1,7 +1,7 @@
 // Run: node tests/match.check.ts
 import assert from 'node:assert/strict'
 import type { Shift, Student, Venue } from '../shared/types/crewcall'
-import { availabilityFor, busyStudents, distanceKm, fitProblems, slotOf, suggestStaff, weekOf } from '../shared/utils/match.ts'
+import { availabilityFor, busyStudents, explainFit, distanceKm, fitProblems, slotOf, suggestStaff, weekOf } from '../shared/utils/match.ts'
 
 assert.deepEqual(slotOf('2027-01-09T18:00'), { day: 5, slot: 'abend' }) // Saturday evening
 assert.deepEqual(slotOf('2027-01-10T01:00'), { day: 6, slot: 'nacht' })
@@ -38,4 +38,9 @@ const busy = busyStudents(shift, invitations, [shift, other])
 assert.deepEqual(fitProblems(shift, venue, 'c', students.find(s => s.id === 'busy')!, busy), ['Andere Schicht zur selben Zeit'])
 assert.deepEqual(fitProblems(shift, venue, 'c', students.find(s => s.id === 'offThisWeek')!, busy), ['Nicht verfügbar'])
 assert.deepEqual(fitProblems(shift, venue, 'c', far, busy), ['251 km entfernt'])
+const why = explainFit(shift, venue, 'c', students.find(s => s.id === 'wrongRole')!, busy)
+assert.equal(why.fits, false)
+assert.deepEqual(why.checks.filter(c => !c.ok).map(c => c.label), ['Rolle'])
+const good = explainFit(shift, venue, 'c', base, busy)
+assert.equal(Math.round(good.parts.reduce((n, p) => n + p.points, 0)), result[0]!.score) // explanation adds up to the shown score
 console.log('match ok')

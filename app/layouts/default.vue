@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { PLANNER_KEY } from '~/middleware/auth.global'
+
 const route = useRoute()
 const nav = [
   { to: '/', icon: 'dashboard', label: 'Dashboard' },
@@ -7,6 +9,14 @@ const nav = [
   { to: '/einstellungen', icon: 'settings', label: 'Einstellungen' },
 ]
 const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))
+
+const { member } = useCrew()
+const me = member(localStorage.getItem(PLANNER_KEY) ?? 't1') ?? member('t1')
+const initials = me.name.split(' ').map(w => w[0]).join('')
+function logout() {
+  localStorage.removeItem(PLANNER_KEY)
+  navigateTo('/login')
+}
 </script>
 
 <template>
@@ -41,12 +51,27 @@ const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.s
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">smartphone</span>
           Ansicht für Studierende
         </NuxtLink>
-        <div class="flex items-center gap-3 rounded-lg border border-light-outline-variant/40 bg-light-surface-container-lowest/80 p-2.5 shadow-sm">
-          <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-light-primary-container font-label text-label-md text-light-on-primary">LG</span>
-          <div class="min-w-0 flex-1">
-            <p class="truncate font-title text-title-sm">Lisa Gruber</p>
-            <p class="truncate text-body-sm text-light-on-surface-variant">Disponentin · Salzburg</p>
-          </div>
+        <!-- Native popover: closes on Escape and outside click without extra code. -->
+        <button
+          type="button" popovertarget="user-menu" aria-haspopup="menu"
+          class="flex items-center gap-3 rounded-lg border border-light-outline-variant/40 bg-light-surface-container-lowest/80 p-2.5 text-left shadow-sm transition-colors hover:bg-light-surface-container-lowest"
+        >
+          <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-light-primary-container font-label text-label-md text-light-on-primary">{{ initials }}</span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate font-title text-title-sm">{{ me.name }}</span>
+            <span class="block truncate text-body-sm text-light-on-surface-variant">{{ me.role }} · {{ me.city }}</span>
+          </span>
+          <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant" aria-hidden="true">unfold_more</span>
+        </button>
+        <div id="user-menu" popover role="menu" aria-label="Konto" class="user-menu m-0 w-[208px] flex-col gap-1 rounded-lg border border-light-outline-variant/40 bg-light-surface-container-lowest p-1.5 text-light-on-surface shadow-[0_8px_30px_rgba(15,23,42,0.12)]">
+          <p class="truncate px-3 py-1.5 text-body-sm text-light-on-surface-variant">{{ me.email }}</p>
+          <button type="button" role="menuitem" disabled class="flex w-full cursor-not-allowed items-center gap-2.5 rounded-md px-3 py-2 text-left font-label text-label-md text-light-on-surface-variant/60">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person</span>Mein Profil
+            <span class="ml-auto rounded-full bg-status-invited-bg px-2 py-0.5 text-label-sm text-on-status-invited-bg">Demo</span>
+          </button>
+          <button type="button" role="menuitem" class="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left font-label text-label-md hover:bg-light-surface-container-low" @click="logout">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>Abmelden
+          </button>
         </div>
       </div>
     </aside>
@@ -56,3 +81,8 @@ const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.s
     </div>
   </div>
 </template>
+
+<style scoped>
+/* Opens upward from the account card at the bottom of the sidebar (sidebar is sticky, full height). */
+.user-menu:popover-open { display: flex; position: fixed; inset: auto auto 5.25rem 1rem; }
+</style>

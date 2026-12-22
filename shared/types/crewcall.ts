@@ -95,7 +95,11 @@ export interface QualificationRequest {
   decidedAt?: string
 }
 
-export type InvitationStatus = 'invited' | 'accepted' | 'declined' | 'full'
+// withdrawn = said yes, then cancelled (last minute); the place opens up again.
+export type InvitationStatus = 'invited' | 'accepted' | 'declined' | 'full' | 'withdrawn'
+
+/** Shift day: what a confirmed student reported (Telegram buttons) or what the planner set after a call. */
+export type OnSiteStatus = 'unterwegs' | 'verspaetet' | 'angekommen' | 'arbeitet'
 
 export interface Invitation {
   id: string
@@ -104,6 +108,8 @@ export interface Invitation {
   status: InvitationStatus
   sentAt: string
   respondedAt?: string
+  onSite?: { status: OnSiteStatus, at: string, lateMinutes?: number }
+  withdrawnReason?: string
 }
 
 export interface Suggestion {

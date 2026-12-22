@@ -1,5 +1,5 @@
 import * as demo from '#shared/demo/data'
-import type { Client, CrewEvent, Invitation, InvitationStatus, Qualification, QualificationRequest, Shift, Student, Venue } from '#shared/types/crewcall'
+import type { Client, CrewEvent, Invitation, InvitationStatus, OnSiteStatus, Qualification, QualificationRequest, Shift, Student, Venue } from '#shared/types/crewcall'
 import type { Tone } from '~/components/StatusPill.vue'
 
 // ponytail: module-level state on demo data; becomes Supabase queries + realtime later, the pages keep this API.
@@ -74,8 +74,45 @@ export function useCrew() {
     if (q.kind === 'training' && !s.trainings.includes(q.value)) s.trainings.push(q.value)
   }
 
+  function setOnSite(inv: Invitation, status: OnSiteStatus, lateMinutes?: number) {
+    inv.onSite = { status, at: new Date().toISOString(), lateMinutes }
+  }
+
+  /** Confirmed person drops out. The place is open again, so the shift shows up as needing a replacement. */
+  function withdraw(inv: Invitation, reason: string) {
+    inv.status = 'withdrawn'
+    inv.withdrawnReason = reason
+    inv.respondedAt = new Date().toISOString()
+    inv.onSite = undefined
+  }
+
+  /**
+   * ponytail: demo only. Plays out a shift start in ~15 s: people report "unterwegs", arrive, start working,
+   * one runs late, one cancels. Live, each step is a Telegram button press ("Bin unterwegs", "Bin da").
+   */
+  function simulateShiftStart(shift: Shift) {
+    const team = invitations.value.filter(i => i.shiftId === shift.id && i.status === 'accepted')
+    team.forEach((inv, n) => {
+      const t = (s: number) => (s + n * 0.7) * 1000
+      if (n === 1 && team.length >= 3) {
+        setTimeout(() => withdraw(inv, 'Krank gemeldet (Telegram)'), t(3))
+        return
+      }
+      setTimeout(() => setOnSite(inv, 'unterwegs'), t(1))
+      if (n === 2) {
+        setTimeout(() => setOnSite(inv, 'verspaetet', 15), t(5))
+        return
+      }
+      setTimeout(() => setOnSite(inv, 'angekommen'), t(6))
+      if (n % 2 === 0) setTimeout(() => setOnSite(inv, 'arbeitet'), t(11))
+    })
+  }
+
   return {
     ...demo,
+    setOnSite,
+    withdraw,
+    simulateShiftStart,
     requests,
     clients,
     venues,
