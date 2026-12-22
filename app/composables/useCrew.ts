@@ -89,5 +89,6 @@ export function useCrew() {
     event: (id: string) => events.find(e => e.id === id)!,
     venue: (id: string) => demo.venues.find(v => v.id === id)!,
     client: (id: string) => demo.clients.find(c => c.id === id)!,
+    member: (id: string) => demo.team.find(t => t.id === id)!,
   }
 }

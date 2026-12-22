@@ -9,7 +9,21 @@ export type WeekAvailability = Partial<Record<Weekday, DaySlot[]>>
 export interface Client {
   id: string
   name: string
+  venueIds: string[] // locations this client books us for
 }
+
+/** Gastro Exclusive staff (planners, team leads). */
+export interface TeamMember {
+  id: string
+  name: string
+  role: string
+  city: City
+  phone: string
+  email: string
+}
+
+/** Who students report to on site: someone from our team, or a person on the client's side. */
+export type EventContact = { kind: 'team', memberId: string } | { kind: 'client', text: string }
 
 export interface Venue {
   id: string
@@ -46,7 +60,8 @@ export interface CrewEvent {
   venueId: string
   date: string // YYYY-MM-DD
   dresscode: string
-  meetingPoint: string // where, when and who to report to
+  meetingPoint: string // where and when to report
+  contact: EventContact
 }
 
 export interface Shift {

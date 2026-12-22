@@ -1,6 +1,6 @@
 // Fictional demo data. Students are seeded (same every load); event dates are relative to today so the demo always looks current.
 import { suggestStaff } from '../utils/match.ts'
-import type { City, Client, CrewEvent, DaySlot, Invitation, QualificationRequest, Role, Shift, Student, Training, Venue, Weekday } from '../types/crewcall'
+import type { City, Client, CrewEvent, TeamMember, DaySlot, Invitation, QualificationRequest, Role, Shift, Student, Training, Venue, Weekday } from '../types/crewcall'
 
 let seed = 42
 const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
@@ -15,10 +15,14 @@ export const cityCenter: Record<City, { lat: number, lng: number }> = {
 }
 
 export const clients: Client[] = [
-  { id: 'c1', name: 'Grand Hotel Salzach' },
-  { id: 'c2', name: 'Schlosssaal Leopold' },
-  { id: 'c3', name: 'Kongresszentrum Donau' },
-  { id: 'c4', name: 'Murblick Catering' },
+  { id: 'c1', name: 'Grand Hotel Salzach', venueIds: ['v1', 'v4'] },
+  { id: 'c2', name: 'Schlosssaal Leopold', venueIds: ['v2'] },
+  { id: 'c3', name: 'Kongresszentrum Donau', venueIds: ['v3', 'v7'] },
+  { id: 'c4', name: 'Murblick Catering', venueIds: ['v5', 'v8'] },
+  { id: 'c5', name: 'Alpenhof Seminarhotel', venueIds: ['v6'] },
+  { id: 'c6', name: 'Wiener Eventküche', venueIds: ['v4', 'v9'] },
+  { id: 'c7', name: 'Festspiel Gastronomie', venueIds: ['v10', 'v2'] },
+  { id: 'c8', name: 'Messe Linz Betriebs GmbH', venueIds: ['v7'] },
 ]
 
 export const venues: Venue[] = [
@@ -27,6 +31,20 @@ export const venues: Venue[] = [
   { id: 'v3', name: 'Kongresszentrum Donau', city: 'Linz', address: 'Donaulände 8, 4020 Linz', lat: 48.309, lng: 14.29 },
   { id: 'v4', name: 'Palais am Ring', city: 'Wien', address: 'Ringstraße 21, 1010 Wien', lat: 48.205, lng: 16.369 },
   { id: 'v5', name: 'Murblick Eventhalle', city: 'Graz', address: 'Lendkai 40, 8020 Graz', lat: 47.075, lng: 15.432 },
+  { id: 'v6', name: 'Alpenhof Seminarhotel', city: 'Salzburg', address: 'Gaisbergstraße 5, 5026 Salzburg', lat: 47.806, lng: 13.08 },
+  { id: 'v7', name: 'Stadthalle Linz', city: 'Linz', address: 'Messeweg 2, 4020 Linz', lat: 48.293, lng: 14.3 },
+  { id: 'v8', name: 'Messehalle Graz Süd', city: 'Graz', address: 'Messeplatz 1, 8010 Graz', lat: 47.06, lng: 15.455 },
+  { id: 'v9', name: 'Sommerpalais Hietzing', city: 'Wien', address: 'Parkallee 9, 1130 Wien', lat: 48.185, lng: 16.3 },
+  { id: 'v10', name: 'Felsenkeller Altstadt', city: 'Salzburg', address: 'Felsengasse 4, 5020 Salzburg', lat: 47.799, lng: 13.042 },
+]
+
+// Fictional staff; contact details use reserved example numbers and domains.
+export const team: TeamMember[] = [
+  { id: 't1', name: 'Lisa Gruber', role: 'Disponentin', city: 'Salzburg', phone: '+43 662 123 401', email: 'lisa.gruber@gastro-exclusive.example' },
+  { id: 't2', name: 'Daniel Hofbauer', role: 'Teamleitung Events', city: 'Salzburg', phone: '+43 662 123 402', email: 'daniel.hofbauer@gastro-exclusive.example' },
+  { id: 't3', name: 'Sabine Krenn', role: 'Disponentin', city: 'Wien', phone: '+43 1 123 403', email: 'sabine.krenn@gastro-exclusive.example' },
+  { id: 't4', name: 'Thomas Ebner', role: 'Teamleitung', city: 'Linz', phone: '+43 732 123 404', email: 'thomas.ebner@gastro-exclusive.example' },
+  { id: 't5', name: 'Nora Fasching', role: 'Disponentin', city: 'Graz', phone: '+43 316 123 405', email: 'nora.fasching@gastro-exclusive.example' },
 ]
 
 const firstNames = ['Lena', 'Jakob', 'Sophie', 'Lukas', 'Anna', 'Elias', 'Marie', 'David', 'Laura', 'Felix', 'Hannah', 'Tobias', 'Julia', 'Simon', 'Sarah', 'Paul', 'Lea', 'Maximilian', 'Katharina', 'Noah']
@@ -75,12 +93,12 @@ const at = (dayOffset: number, time: string) => {
 }
 
 export const events: CrewEvent[] = [
-  { id: 'e1', name: 'Galadinner Winterball', clientId: 'c1', venueId: 'v1', date: at(1, '').slice(0, 10), dresscode: 'Schwarze Stoffhose oder Rock, weißes Langarmhemd, schwarze Weste, geschlossene schwarze Schuhe.', meetingPoint: 'Personaleingang Ost (Salzachkai 14), 30 Minuten vor Schichtbeginn bei Bankettleiter Hrn. Berger melden.' },
-  { id: 'e2', name: 'Hochzeit Familie Lechner', clientId: 'c2', venueId: 'v2', date: at(2, '').slice(0, 10), dresscode: 'Komplett schwarz, geschlossene Schuhe.', meetingPoint: 'Hintereingang Schlosssaal, 30 Minuten vor Schichtbeginn bei Fr. Lechner (Hochzeitsplanerin) melden.' },
-  { id: 'e3', name: 'Fachkongress Logistik', clientId: 'c3', venueId: 'v3', date: at(3, '').slice(0, 10), dresscode: 'Business: dunkler Anzug oder Hosenanzug, Namensschild wird gestellt.', meetingPoint: 'Akkreditierung am Haupteingang, danach Briefing im Foyer bei Hrn. Aigner.' },
-  { id: 'e4', name: 'Firmenempfang Palais', clientId: 'c1', venueId: 'v4', date: at(5, '').slice(0, 10), dresscode: 'Komplett schwarz, Namensschild wird gestellt.', meetingPoint: 'Lieferanteneingang Seitengasse, bei Event-Managerin Fr. Wolf melden.' },
-  { id: 'e5', name: 'Firmenfeier Murblick', clientId: 'c4', venueId: 'v5', date: at(6, '').slice(0, 10), dresscode: 'Schwarze Hose, Poloshirt wird gestellt.', meetingPoint: 'Eventhalle Tor 2, bei Küchenchef Hrn. Krenn melden.' },
-  { id: 'e6', name: 'Ballnacht Salzach', clientId: 'c1', venueId: 'v1', date: at(12, '').slice(0, 10), dresscode: 'Schwarze Stoffhose, weißes Hemd, Smoking-Weste wird gestellt.', meetingPoint: 'Personaleingang Ost (Salzachkai 14), 18:00 Briefing im Bankettsaal.' },
+  { id: 'e1', name: 'Galadinner Winterball', clientId: 'c1', venueId: 'v1', date: at(1, '').slice(0, 10), dresscode: 'Schwarze Stoffhose oder Rock, weißes Langarmhemd, schwarze Weste, geschlossene schwarze Schuhe.', meetingPoint: 'Personaleingang Ost (Salzachkai 14), 30 Minuten vor Schichtbeginn.', contact: { kind: 'client', text: 'Hr. Berger, Bankettleitung\n+43 662 123 490' } },
+  { id: 'e2', name: 'Hochzeit Familie Lechner', clientId: 'c2', venueId: 'v2', date: at(2, '').slice(0, 10), dresscode: 'Komplett schwarz, geschlossene Schuhe.', meetingPoint: 'Hintereingang Schlosssaal, 30 Minuten vor Schichtbeginn.', contact: { kind: 'team', memberId: 't2' } },
+  { id: 'e3', name: 'Fachkongress Logistik', clientId: 'c3', venueId: 'v3', date: at(3, '').slice(0, 10), dresscode: 'Business: dunkler Anzug oder Hosenanzug, Namensschild wird gestellt.', meetingPoint: 'Akkreditierung am Haupteingang, danach Briefing im Foyer.', contact: { kind: 'team', memberId: 't4' } },
+  { id: 'e4', name: 'Firmenempfang Palais', clientId: 'c1', venueId: 'v4', date: at(5, '').slice(0, 10), dresscode: 'Komplett schwarz, Namensschild wird gestellt.', meetingPoint: 'Lieferanteneingang Seitengasse.', contact: { kind: 'client', text: 'Fr. Wolf, Event-Managerin\n+43 1 123 491' } },
+  { id: 'e5', name: 'Firmenfeier Murblick', clientId: 'c4', venueId: 'v5', date: at(6, '').slice(0, 10), dresscode: 'Schwarze Hose, Poloshirt wird gestellt.', meetingPoint: 'Eventhalle Tor 2.', contact: { kind: 'team', memberId: 't5' } },
+  { id: 'e6', name: 'Ballnacht Salzach', clientId: 'c1', venueId: 'v1', date: at(12, '').slice(0, 10), dresscode: 'Schwarze Stoffhose, weißes Hemd, Smoking-Weste wird gestellt.', meetingPoint: 'Personaleingang Ost (Salzachkai 14), 18:00 Briefing im Bankettsaal.', contact: { kind: 'team', memberId: 't1' } },
 ]
 
 export const shifts: Shift[] = [

@@ -3,7 +3,7 @@ import type { City } from '#shared/types/crewcall'
 
 const route = useRoute()
 const router = useRouter()
-const { events, clients, venues, eventSummary, venue, client } = useCrew()
+const { events, clients, team, eventSummary, venue, client } = useCrew()
 
 const cities: City[] = ['Wien', 'Salzburg', 'Linz', 'Graz']
 const q = ref('')
@@ -46,8 +46,16 @@ const groups = computed(() => {
 // "Event anlegen" dialog; after saving, go straight to the event to add its shifts.
 const dialog = ref<HTMLDialogElement>()
 const todayIso = new Date().toLocaleDateString('sv-SE')
-const blank = () => ({ name: '', clientId: clients[0]!.id, venueId: venues[0]!.id, date: todayIso, dresscode: '', meetingPoint: '' })
+const CLIENT_CONTACT = 'kunde'
+const ME = 't1' // ponytail: the logged-in planner; comes from auth later
+const blank = () => ({ name: '', clientId: '', venueId: '', date: todayIso, dresscode: '', meetingPoint: '', contactId: ME, contactText: '' })
 const form = reactive(blank())
+
+// ponytail: clients and team come from demo data via useCrew; becomes a Supabase query, the picker stays the same.
+const clientOptions = clients.map(c => ({ id: c.id, label: c.name, sub: c.venueIds.map(id => venue(id).city).filter((x, i, a) => a.indexOf(x) === i).join(', ') }))
+const clientVenues = computed(() => form.clientId ? client(form.clientId).venueIds.map(venue) : [])
+// New client → its locations; with only one, pick it.
+watch(() => form.clientId, () => (form.venueId = clientVenues.value.length === 1 ? clientVenues.value[0]!.id : ''))
 
 function openDialog() {
   Object.assign(form, blank())
@@ -56,7 +64,13 @@ function openDialog() {
 
 function save() {
   const id = `e${Date.now()}`
-  events.push({ id, ...form, name: form.name.trim() })
+  const { contactId, contactText, ...rest } = form
+  events.push({
+    id,
+    ...rest,
+    name: form.name.trim(),
+    contact: contactId === CLIENT_CONTACT ? { kind: 'client', text: contactText.trim() } : { kind: 'team', memberId: contactId },
+  })
   dialog.value?.close()
   navigateTo(`/events/${id}`)
 }
@@ -130,7 +144,7 @@ const chip = (active: boolean) => active
 
     <dialog
       ref="dialog" aria-labelledby="add-event-title"
-      class="m-auto w-full max-w-lg rounded-lg border border-light-outline-variant/50 bg-light-surface-container-lowest p-0 text-light-on-surface shadow-[0_20px_50px_rgba(15,23,42,0.22)] backdrop:bg-ink-navy/40"
+      class="m-auto max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-lg border border-light-outline-variant/50 bg-light-surface-container-lowest p-0 text-light-on-surface shadow-[0_20px_50px_rgba(15,23,42,0.22)] backdrop:bg-ink-navy/40"
       @click="ev => ev.target === dialog && dialog?.close()"
     >
       <form class="flex flex-col gap-4 p-6" @submit.prevent="save">
@@ -149,13 +163,8 @@ const chip = (active: boolean) => active
           <input v-model="form.name" required placeholder="z. B. Sommerfest Firma Huber" :class="input">
         </label>
 
-        <div class="grid grid-cols-2 gap-4">
-          <label class="flex flex-col gap-1.5">
-            <span class="font-label text-label-md">Kunde</span>
-            <select v-model="form.clientId" :class="input">
-              <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }}</option>
-            </select>
-          </label>
+        <div class="grid grid-cols-[1fr_auto] gap-4">
+          <SearchSelect v-model="form.clientId" label="Kunde" :options="clientOptions" placeholder="Kunde suchen" required invalid-text="Bitte einen Kunden aus der Liste wählen" />
           <label class="flex flex-col gap-1.5">
             <span class="font-label text-label-md">Datum</span>
             <input v-model="form.date" type="date" :min="todayIso" required :class="input" class="tabular-nums">
@@ -164,8 +173,9 @@ const chip = (active: boolean) => active
 
         <label class="flex flex-col gap-1.5">
           <span class="font-label text-label-md">Location</span>
-          <select v-model="form.venueId" :class="input">
-            <option v-for="v in venues" :key="v.id" :value="v.id">{{ v.name }} · {{ v.city }}</option>
+          <select v-model="form.venueId" required :disabled="!form.clientId" :class="input" class="disabled:opacity-50">
+            <option value="" disabled>{{ form.clientId ? 'Location wählen' : 'Erst Kunde wählen' }}</option>
+            <option v-for="v in clientVenues" :key="v.id" :value="v.id">{{ v.name }} · {{ v.address }}</option>
           </select>
         </label>
 
@@ -175,9 +185,28 @@ const chip = (active: boolean) => active
         </label>
 
         <label class="flex flex-col gap-1.5">
-          <span class="font-label text-label-md">Treffpunkt & Ansprechperson</span>
-          <textarea v-model="form.meetingPoint" required rows="2" placeholder="z. B. Personaleingang, 30 Min. vor Beginn bei Fr. Wolf melden" :class="input" />
+          <span class="font-label text-label-md">Treffpunkt</span>
+          <textarea v-model="form.meetingPoint" required rows="2" placeholder="z. B. Personaleingang Ost, 30 Min. vor Schichtbeginn" :class="input" />
         </label>
+
+        <div class="flex flex-col gap-2">
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md">Ansprechperson vor Ort</span>
+            <select v-model="form.contactId" :class="input">
+              <option :value="CLIENT_CONTACT">Vom Kunden</option>
+              <optgroup label="Team Gastro Exclusive">
+                <option v-for="t in team" :key="t.id" :value="t.id">{{ t.name }} · {{ t.role }}, {{ t.city }}</option>
+              </optgroup>
+            </select>
+          </label>
+          <textarea
+            v-if="form.contactId === CLIENT_CONTACT" v-model="form.contactText" required rows="2" aria-label="Ansprechperson beim Kunden"
+            placeholder="Name, Funktion und Telefon, z. B. Fr. Wolf, Event-Managerin, +43 660 …" :class="input"
+          />
+          <div v-else class="rounded-md border border-light-outline-variant/40 bg-light-surface-container-low/50 p-3">
+            <EventContactCard :contact="{ kind: 'team', memberId: form.contactId }" />
+          </div>
+        </div>
 
         <footer class="flex items-center justify-end gap-3 border-t border-light-outline-variant/30 pt-4">
           <button type="button" class="rounded-full border border-light-outline-variant px-5 py-2.5 font-label text-label-md hover:bg-light-surface-container-low" @click="dialog?.close()">Abbrechen</button>

@@ -55,8 +55,6 @@ const ics = [
 ].join('\r\n')
 const icsHref = `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`
 
-// ponytail: the agency's dispatcher is the contact for now; a per-event contact person needs a field on the event.
-const contact = { name: 'Lisa Gruber', role: 'Disposition · Gastro Exclusive', phone: '+43 662 123 456' }
 
 const card = 'flex flex-col rounded-lg border border-light-outline-variant/40 bg-light-surface-container-lowest p-5 shadow-[0_2px_14px_rgba(15,23,42,0.04)]'
 const tile = 'flex flex-col gap-0.5 rounded-md bg-light-surface-container-low p-3'
@@ -147,19 +145,8 @@ const tile = 'flex flex-col gap-0.5 rounded-md bg-light-surface-container-low p-
         <h2 id="h-contact" class="flex items-center gap-2 font-title text-title-md">
           <span class="material-symbols-outlined text-[20px] text-light-primary" aria-hidden="true">support_agent</span>Ansprechperson
         </h2>
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-light-secondary-container font-title text-title-sm text-light-on-secondary-container">LG</span>
-            <div class="flex flex-col">
-              <span class="font-title text-title-sm">{{ contact.name }}</span>
-              <span class="text-body-sm text-light-on-surface-variant tabular-nums">{{ contact.role }} · {{ contact.phone }}</span>
-            </div>
-          </div>
-          <a :href="`tel:${contact.phone.replace(/\s/g, '')}`" :aria-label="`${contact.name} anrufen`" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-light-outline-variant/60 bg-light-surface-container-low hover:bg-light-surface-container">
-            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">call</span>
-          </a>
-        </div>
-        <p v-if="inv.status === 'accepted'" class="text-body-sm text-light-on-surface-variant">Du kannst doch nicht? Bitte ruf so früh wie möglich an, damit wir Ersatz finden.</p>
+        <EventContactCard :contact="e.contact" />
+        <p v-if="inv.status === 'accepted'" class="text-body-sm text-light-on-surface-variant">Du kannst doch nicht? Bitte melde dich so früh wie möglich bei der Disposition, damit wir Ersatz finden.</p>
       </section>
     </main>
 

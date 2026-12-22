@@ -102,8 +102,8 @@ const input = 'w-full rounded-md border border-light-outline-variant bg-light-su
         </button>
       </div>
 
-      <article class="grid grid-cols-1 gap-5 rounded-lg border border-light-outline-variant/40 bg-light-surface-container-lowest p-5 shadow-[0_2px_14px_rgba(15,23,42,0.04)] md:grid-cols-2">
-        <div v-for="b in [{ icon: 'checkroom', title: 'Dresscode', text: e.dresscode }, { icon: 'pin_drop', title: 'Treffpunkt & Check-in', text: e.meetingPoint }]" :key="b.title" class="flex items-start gap-3">
+      <article class="grid grid-cols-1 gap-5 rounded-lg border border-light-outline-variant/40 bg-light-surface-container-lowest p-5 shadow-[0_2px_14px_rgba(15,23,42,0.04)] md:grid-cols-3">
+        <div v-for="b in [{ icon: 'checkroom', title: 'Dresscode', text: e.dresscode }, { icon: 'pin_drop', title: 'Treffpunkt', text: e.meetingPoint }]" :key="b.title" class="flex items-start gap-3">
           <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-light-surface-container-low text-light-primary">
             <span class="material-symbols-outlined text-[20px]" aria-hidden="true">{{ b.icon }}</span>
           </span>
@@ -111,6 +111,10 @@ const input = 'w-full rounded-md border border-light-outline-variant bg-light-su
             <h2 class="font-title text-title-sm">{{ b.title }}</h2>
             <p class="text-body-sm text-light-on-surface-variant">{{ b.text }}</p>
           </div>
+        </div>
+        <div class="flex flex-col gap-2">
+          <h2 class="font-title text-title-sm">Ansprechperson vor Ort</h2>
+          <EventContactCard :contact="e.contact" />
         </div>
       </article>
     </header>
