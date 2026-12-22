@@ -1,5 +1,5 @@
 import * as demo from '#shared/demo/data'
-import type { CrewEvent, Invitation, InvitationStatus, Qualification, QualificationRequest, Shift, Student } from '#shared/types/crewcall'
+import type { Client, CrewEvent, Invitation, InvitationStatus, Qualification, QualificationRequest, Shift, Student, Venue } from '#shared/types/crewcall'
 import type { Tone } from '~/components/StatusPill.vue'
 
 // ponytail: module-level state on demo data; becomes Supabase queries + realtime later, the pages keep this API.
@@ -8,6 +8,8 @@ const invitations = ref<Invitation[]>(demo.invitations)
 const shifts = reactive<Shift[]>([...demo.shifts])
 const events = reactive<CrewEvent[]>([...demo.events])
 const students = reactive<Student[]>([...demo.students])
+const clients = reactive<Client[]>([...demo.clients])
+const venues = reactive<Venue[]>([...demo.venues])
 const requests = ref<QualificationRequest[]>([...demo.requests])
 
 const sum = <T>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0)
@@ -75,6 +77,8 @@ export function useCrew() {
   return {
     ...demo,
     requests,
+    clients,
+    venues,
     requestQualification,
     decide,
     invite,
@@ -87,8 +91,8 @@ export function useCrew() {
     filled,
     eventSummary,
     event: (id: string) => events.find(e => e.id === id)!,
-    venue: (id: string) => demo.venues.find(v => v.id === id)!,
-    client: (id: string) => demo.clients.find(c => c.id === id)!,
+    venue: (id: string) => venues.find(v => v.id === id)!,
+    client: (id: string) => clients.find(c => c.id === id)!,
     member: (id: string) => demo.team.find(t => t.id === id)!,
   }
 }

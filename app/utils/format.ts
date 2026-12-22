@@ -1,4 +1,4 @@
-import type { Qualification, Role, Student, Training } from '#shared/types/crewcall'
+import type { ClientType, Qualification, Role, Student, Training } from '#shared/types/crewcall'
 
 export const roleLabel: Record<Role, string> = {
   service: 'Service',
@@ -48,3 +48,12 @@ export const fakePhone = (s: Student) => {
 export const fakeEmail = (s: Student) => `${s.firstName}.${s.lastName}@studierende.example`.toLowerCase()
 
 export const qualLabel = (q: Qualification) => q.kind === 'role' ? `Rolle: ${roleLabel[q.value]}` : trainingLabel[q.value]
+
+export const clientTypeLabel: Record<ClientType, string> = {
+  hotel: 'Hotel',
+  catering: 'Catering',
+  location: 'Eventlocation',
+  kongress: 'Kongress & Messe',
+  firma: 'Unternehmen',
+  privat: 'Privatkunde',
+}

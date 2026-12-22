@@ -52,10 +52,15 @@ const blank = () => ({ name: '', clientId: '', venueId: '', date: todayIso, dres
 const form = reactive(blank())
 
 // ponytail: clients and team come from demo data via useCrew; becomes a Supabase query, the picker stays the same.
-const clientOptions = clients.map(c => ({ id: c.id, label: c.name, sub: c.venueIds.map(id => venue(id).city).filter((x, i, a) => a.indexOf(x) === i).join(', ') }))
+const clientOptions = computed(() => clients.map(c => ({ id: c.id, label: c.name, sub: [...new Set(c.venueIds.map(id => venue(id).city))].join(', ') })))
 const clientVenues = computed(() => form.clientId ? client(form.clientId).venueIds.map(venue) : [])
 // New client → its locations; with only one, pick it.
 watch(() => form.clientId, () => (form.venueId = clientVenues.value.length === 1 ? clientVenues.value[0]!.id : ''))
+// "Vom Kunden": start from the contact stored on the client, if any.
+watch(() => form.contactId, (id) => {
+  const c = form.clientId ? client(form.clientId).contact : undefined
+  if (id === CLIENT_CONTACT && !form.contactText && c) form.contactText = [`${c.name}${c.role ? `, ${c.role}` : ''}`, c.phone, c.email].filter(Boolean).join('\n')
+})
 
 function openDialog() {
   Object.assign(form, blank())
@@ -78,6 +83,8 @@ function save() {
 onMounted(() => {
   if (route.query.neu) {
     openDialog()
+    // Coming from "Kunden hinzufügen": the new client is already picked.
+    if (typeof route.query.kunde === 'string' && clients.some(c => c.id === route.query.kunde)) form.clientId = route.query.kunde
     router.replace({ query: {} })
   }
 })

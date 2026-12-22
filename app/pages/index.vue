@@ -4,6 +4,8 @@ import type { Tone } from '~/components/StatusPill.vue'
 
 const { events, shifts, students, invitations, count, venue, event, eventSummary } = useCrew()
 
+const clientDialog = ref<{ open: () => void }>()
+
 const now = new Date()
 const within = (iso: string, days: number) => {
   const ms = new Date(iso).getTime() - now.getTime()
@@ -67,11 +69,18 @@ const rangeEnd = new Date(now.getTime() + 14 * 86_400_000)
         <p class="text-body-md text-light-on-surface-variant tabular-nums">{{ todayLabel }} · Wien, Salzburg, Linz, Graz</p>
         <h1 class="text-balance font-headline text-display-lg-mobile md:text-display-lg">{{ greeting }}, Lisa</h1>
       </div>
-      <NuxtLink to="/events?neu=1" class="inline-flex items-center gap-2 rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-lg text-on-ink-navy shadow-sm transition-colors duration-150 ease-out hover:bg-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2">
-        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-        Event anlegen
-      </NuxtLink>
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="button" class="inline-flex items-center gap-2 rounded-full border border-light-outline-variant bg-light-surface-container-lowest px-5 py-2.5 font-label text-label-lg shadow-sm transition-colors hover:bg-light-surface-container-low" @click="clientDialog?.open()">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">domain_add</span>
+          Kunden hinzufügen
+        </button>
+        <NuxtLink to="/events?neu=1" class="inline-flex items-center gap-2 rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-lg text-on-ink-navy shadow-sm transition-colors duration-150 ease-out hover:bg-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+          Event anlegen
+        </NuxtLink>
+      </div>
     </header>
+    <ClientDialog ref="clientDialog" />
 
     <section aria-label="Kennzahlen" class="grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2 xl:grid-cols-4">
       <article class="flex flex-col justify-between gap-4 rounded-lg border border-light-outline-variant/40 bg-light-surface-container-lowest p-6 shadow-[0_2px_14px_rgba(15,23,42,0.04)]">

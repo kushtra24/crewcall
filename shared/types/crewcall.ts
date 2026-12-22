@@ -6,10 +6,18 @@ export type DaySlot = 'vormittag' | 'nachmittag' | 'abend' | 'nacht'
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6
 export type WeekAvailability = Partial<Record<Weekday, DaySlot[]>>
 
+export type ClientType = 'hotel' | 'catering' | 'location' | 'kongress' | 'firma' | 'privat'
+
 export interface Client {
   id: string
   name: string
   venueIds: string[] // locations this client books us for
+  // Filled when added in Crewcall; CRM import will map onto the same fields.
+  type?: ClientType
+  uid?: string // Austrian VAT id, ATU…
+  billingAddress?: string
+  contact?: { name: string, role: string, phone: string, email: string }
+  source?: 'manual' | 'crm'
 }
 
 /** Gastro Exclusive staff (planners, team leads). */
