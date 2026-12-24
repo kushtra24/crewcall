@@ -8,6 +8,13 @@ export type WeekAvailability = Partial<Record<Weekday, DaySlot[]>>
 
 export type ClientType = 'hotel' | 'catering' | 'location' | 'kongress' | 'firma' | 'privat'
 
+/** Street with number, postcode and place, stored separately so lists can filter and sort by city. */
+export interface PostalAddress {
+  street: string
+  zip: string
+  city: string
+}
+
 export interface Client {
   id: string
   name: string
@@ -15,7 +22,8 @@ export interface Client {
   // Filled when added in Crewcall; CRM import will map onto the same fields.
   type?: ClientType
   uid?: string // Austrian VAT id, ATU…
-  billingAddress?: string
+  address?: PostalAddress // Firmenadresse
+  billingAddress?: PostalAddress // Rechnungsadresse, only set when it differs from the company address
   contact?: { name: string, role: string, phone: string, email: string }
   source?: 'manual' | 'crm'
 }

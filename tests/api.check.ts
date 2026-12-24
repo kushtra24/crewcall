@@ -14,12 +14,17 @@ const rest = (path: string, method = 'GET') => fetch(`${process.env.NUXT_SUPABAS
 
 const { client, venues } = await call('/api/clients', 'POST', {
   name: 'Testkunde API-Check GmbH', type: 'firma', uid: 'ATU12345678',
+  address: { street: 'Teststraße 1', zip: '5020', city: 'Salzburg' },
+  billingAddress: { street: 'Postfach 7', zip: '1010', city: 'Wien' },
   contact: { name: 'Max Test', role: 'Leitung', phone: '+43 1 000', email: 'max@test.example' },
   venues: [{ name: 'Testsaal', address: 'Teststraße 1, 5020 Salzburg', city: 'Salzburg' }],
 })
 try {
   assert.equal(client.venueIds.length, 1)
-  await assert.rejects(call('/api/clients', 'POST', { name: 'X', uid: 'ATU1', venues: [{ address: 'a', city: 'Salzburg' }] }), { status: 400 }) // UID format, checked by the DB
+  assert.deepEqual([client.address.city, client.billingAddress.city], ['Salzburg', 'Wien'])
+  await assert.rejects(call('/api/clients', 'POST', { name: 'X', venues: [{ address: 'a', city: 'Salzburg' }] }), { status: 400 }) // company address required
+  await assert.rejects(call('/api/clients', 'POST', { name: 'X', address: { street: 'a', zip: '50', city: 'b' }, venues: [{ address: 'a', city: 'Salzburg' }] }), { status: 400 }) // PLZ
+  await assert.rejects(call('/api/clients', 'POST', { name: 'X', address: { street: 'Testweg 1', zip: '5020', city: 'Salzburg' }, uid: 'ATU1', venues: [{ address: 'a', city: 'Salzburg' }] }), { status: 400 }) // UID format, checked by the DB
 
   const event = await call('/api/events', 'POST', {
     name: 'API-Check Event', clientId: client.id, venueId: venues[0].id, date: '2027-03-05', dresscode: 'schwarz', meetingPoint: 'Tor 1', contact: { kind: 'team', memberId: 't1' },

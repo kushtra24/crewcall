@@ -42,17 +42,27 @@ const finalLine: Record<string, string> = {
  * ponytail: ?als=<id> is the demo login; with real logins this becomes a signed one-time link.
  */
 let linksRejected = false // Telegram refused our link once (e.g. a local address): keep messages working without it
+let warnedNoUrl = false
 const appLink = (studentId: string, path: string) => {
   const base = useRuntimeConfig().public.appUrl
+  if (!base && !warnedNoUrl) {
+    warnedNoUrl = true
+    console.warn('[telegram] NUXT_PUBLIC_APP_URL is not set: messages go out without links to the app (see .env.example)')
+  }
   return base && !linksRejected ? `${base.replace(/\/$/, '')}${path}?als=${encodeURIComponent(studentId)}` : undefined
 }
 // Telegram only allows https addresses in buttons; a local http address goes into the text as a link instead.
 const linkParts = (url: string | undefined, label: string) =>
   !url ? {} : url.startsWith('https://') ? { button: [{ text: label, url }] } : { line: `\n🔗 <a href="${url}">${label}</a>` }
+/** Links under a shift message: its details in the app, and the person's profile. */
+const shiftLinks = (studentId: string, shiftId: string) => {
+  const parts = [linkParts(appLink(studentId, `/app/schichten/${shiftId}`), '📄 Details ansehen'), linkParts(appLink(studentId, '/app/profil'), '👤 Mein Profil')]
+  return { line: parts.map(p => p.line ?? '').join('') || undefined, button: parts.flatMap(p => p.button ?? []) }
+}
 
 /** Message text for an invitation; with a final status, the answer replaces the "first come" hint. */
 export function inviteText(inv: Record<string, any>, intro?: string) {
-  const link = linkParts(appLink(inv.student_id, `/app/schichten/${inv.shift_id}`), '📄 Details ansehen')
+  const link = shiftLinks(inv.student_id, inv.shift_id)
   const sh = inv.shift
   const e = sh.event
   return [
@@ -74,10 +84,10 @@ export function inviteText(inv: Record<string, any>, intro?: string) {
 
 /** Answer buttons while open, plus the details button if the app has an https address. */
 function keyboard(inv: Record<string, any>) {
-  const link = linkParts(appLink(inv.student_id, `/app/schichten/${inv.shift_id}`), '📄 Details ansehen')
+  const link = shiftLinks(inv.student_id, inv.shift_id)
   const rows: object[][] = []
   if (inv.status === 'invited') rows.push([{ text: '✅ Annehmen', callback_data: `r:${inv.id}:1` }, { text: '❌ Ablehnen', callback_data: `r:${inv.id}:0` }])
-  if (link.button) rows.push(link.button)
+  if (link.button.length) rows.push(link.button)
   return { inline_keyboard: rows }
 }
 
@@ -185,7 +195,7 @@ export async function notifyShift(shiftId: string, studentIds: string[], title: 
       const chat = inv.student?.telegram_chat_id
       if (!chat) continue
       const sh = inv.shift
-      const link = linkParts(appLink(inv.student_id, `/app/schichten/${inv.shift_id}`), '📄 Details ansehen')
+      const link = shiftLinks(inv.student_id, inv.shift_id)
       await tg('sendMessage', {
         chat_id: chat,
         parse_mode: 'HTML',
@@ -196,7 +206,7 @@ export async function notifyShift(shiftId: string, studentIds: string[], title: 
           ...lines.map(esc),
           link.line ?? null,
         ].filter(x => x !== null).join('\n'),
-        reply_markup: link.button ? { inline_keyboard: [link.button] } : undefined,
+        reply_markup: link.button.length ? { inline_keyboard: [link.button] } : undefined,
       })
       await new Promise(r => setTimeout(r, 40))
     }

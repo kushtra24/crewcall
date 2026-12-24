@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { City, ClientType } from '#shared/types/crewcall'
+import type { City, ClientType, PostalAddress } from '#shared/types/crewcall'
 
 const { clients, createClient, busy } = useCrew()
 
@@ -9,7 +9,10 @@ const types = Object.keys(clientTypeLabel) as ClientType[]
 const dialog = ref<HTMLDialogElement>()
 const blankVenue = () => ({ name: '', address: '', city: 'Salzburg' as City })
 const blank = () => ({
-  name: '', type: 'hotel' as ClientType, uid: '', billingAddress: '',
+  name: '', type: 'hotel' as ClientType, uid: '',
+  address: { street: '', zip: '', city: '' },
+  billingSame: true,
+  billing: { street: '', zip: '', city: '' },
   contact: { name: '', role: '', phone: '', email: '' },
   venues: [blankVenue()],
 })
@@ -27,6 +30,8 @@ function open() {
 }
 defineExpose({ open })
 
+const trimmed = (a: PostalAddress) => ({ street: a.street.trim(), zip: a.zip.trim(), city: a.city.trim() })
+
 async function save() {
   // Locations get the city centre as coordinates until addresses are geocoded (server/api/clients.post.ts).
   const c = await createClient({
@@ -34,13 +39,16 @@ async function save() {
     venues: form.venues.map(v => ({ name: v.name.trim() || form.name.trim(), address: v.address.trim(), city: v.city })),
     type: form.type,
     uid: form.uid.trim() || undefined,
-    billingAddress: form.billingAddress.trim(),
+    address: trimmed(form.address),
+    billingAddress: form.billingSame ? undefined : trimmed(form.billing),
     contact: { ...form.contact },
     source: 'manual',
   })
   dialog.value?.close()
   navigateTo({ path: '/events', query: { neu: '1', kunde: c.id } })
 }
+
+const addressParts = [{ key: 'address', legend: 'Firmenadresse' }, { key: 'billing', legend: 'Rechnungsadresse' }] as const
 
 const input = 'w-full rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/30'
 const label = 'flex flex-col gap-1.5'
@@ -99,11 +107,26 @@ const caption = 'font-label text-label-md'
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">warning</span>
           „{{ duplicate.name }}“ gibt es schon. Trotzdem neu anlegen?
         </p>
-        <div class="grid grid-cols-[2fr_1fr] gap-4">
-          <label :class="label">
-            <span :class="caption">Rechnungsadresse</span>
-            <input v-model="form.billingAddress" required placeholder="Straße Nr., PLZ Ort" :class="input">
+        <fieldset v-for="part in addressParts" :key="part.key" v-show="part.key === 'address' || !form.billingSame" class="flex flex-col gap-1.5">
+          <legend :class="caption" class="mb-1.5">{{ part.legend }}</legend>
+          <div class="grid grid-cols-[2fr_1fr_1.4fr] gap-3">
+            <label class="flex flex-col gap-1"><span class="sr-only">{{ part.legend }}: Straße und Nummer</span>
+              <input v-model="form[part.key].street" :required="part.key === 'address' || !form.billingSame" placeholder="Straße Nr." autocomplete="address-line1" :class="input">
+            </label>
+            <label class="flex flex-col gap-1"><span class="sr-only">{{ part.legend }}: PLZ</span>
+              <input v-model.trim="form[part.key].zip" :required="part.key === 'address' || !form.billingSame" inputmode="numeric" pattern="[0-9]{4,5}" title="4 oder 5 Ziffern" placeholder="PLZ" autocomplete="postal-code" :class="input">
+            </label>
+            <label class="flex flex-col gap-1"><span class="sr-only">{{ part.legend }}: Ort</span>
+              <input v-model="form[part.key].city" :required="part.key === 'address' || !form.billingSame" list="client-cities" placeholder="Ort" autocomplete="address-level2" :class="input">
+            </label>
+          </div>
+          <label v-if="part.key === 'address'" class="mt-1 inline-flex cursor-pointer items-center gap-2.5 text-body-md">
+            <input v-model="form.billingSame" type="checkbox" class="h-4 w-4 accent-ink-navy">
+            Rechnungsadresse ist gleich Firmenadresse
           </label>
+        </fieldset>
+        <datalist id="client-cities"><option v-for="c in cities" :key="c" :value="c" /></datalist>
+        <div class="grid grid-cols-[2fr_1fr] gap-4">
           <label :class="label">
             <span :class="caption">UID-Nummer <span class="text-light-on-surface-variant">(optional)</span></span>
             <input v-model.trim="form.uid" pattern="ATU[0-9]{8}" title="Format: ATU gefolgt von 8 Ziffern" placeholder="ATU12345678" :class="input" @input="form.uid = form.uid.toUpperCase()">

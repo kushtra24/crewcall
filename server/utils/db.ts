@@ -58,7 +58,8 @@ export const toClient = (c: Row): Client => ({
   venueIds: c.client_venues.map((v: Row) => v.venue_id),
   type: c.type ?? undefined,
   uid: c.uid ?? undefined,
-  billingAddress: c.billing_address ?? undefined,
+  address: c.company_street ? { street: c.company_street, zip: c.company_zip, city: c.company_city } : undefined,
+  billingAddress: c.billing_same_as_company ? undefined : { street: c.billing_street, zip: c.billing_zip, city: c.billing_city },
   contact: c.contact_name ? { name: c.contact_name, role: c.contact_role ?? '', phone: c.contact_phone ?? '', email: c.contact_email ?? '' } : undefined,
   source: c.source,
 })

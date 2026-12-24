@@ -6,6 +6,7 @@ const route = useRoute()
 const nav = [
   { to: '/', icon: 'dashboard', label: 'Dashboard' },
   { to: '/events', icon: 'event', label: 'Events' },
+  { to: '/kunden', icon: 'domain', label: 'Kunden' },
   { to: '/personal', icon: 'group', label: 'Personalpool' },
   { to: '/einstellungen', icon: 'settings', label: 'Einstellungen' },
 ]

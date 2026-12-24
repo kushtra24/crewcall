@@ -16,7 +16,7 @@ const CHAT = 990_000_001
 const START = { message: { chat: { id: CHAT }, from: { id: CHAT } } }
 
 const s = await call('/api/students', 'POST', { firstName: 'Tg', lastName: 'Check', city: 'Salzburg', roles: ['service'], trainings: [] })
-const { client, venues } = await call('/api/clients', 'POST', { name: 'Telegram-Check GmbH', venues: [{ address: 'Weg 1', city: 'Salzburg' }] })
+const { client, venues } = await call('/api/clients', 'POST', { name: 'Telegram-Check GmbH', address: { street: 'Testweg 1', zip: '5020', city: 'Salzburg' }, venues: [{ address: 'Weg 1', city: 'Salzburg' }] })
 try {
   await assert.rejects(hook({ update_id: 1 }, 'wrong'), { status: 401 }) // only Telegram knows the secret
 

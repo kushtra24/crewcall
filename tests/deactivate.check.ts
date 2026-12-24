@@ -12,7 +12,7 @@ const call = async (path: string, method = 'GET', body?: unknown) => {
 const rest = async (path: string, method = 'GET') => (await fetch(`${process.env.NUXT_SUPABASE_URL}/rest/v1/${path}`, { method, headers: { apikey: process.env.NUXT_SUPABASE_SECRET_KEY! } })).text()
 const status = async (shiftId: string, studentId: string) => (await call('/api/live')).invitations.find((i: any) => i.shiftId === shiftId && i.studentId === studentId)?.status
 
-const { client, venues } = await call('/api/clients', 'POST', { name: 'Deaktiv-Check GmbH', venues: [{ name: 'Saal', address: 'Weg 1', city: 'Linz' }] })
+const { client, venues } = await call('/api/clients', 'POST', { name: 'Deaktiv-Check GmbH', address: { street: 'Testweg 1', zip: '5020', city: 'Salzburg' }, venues: [{ name: 'Saal', address: 'Weg 1', city: 'Linz' }] })
 const p = await call('/api/students', 'POST', { firstName: 'Dora', lastName: 'Deaktiv', city: 'Linz', roles: ['service'], trainings: ['hygiene'] })
 const q = await call('/api/students', 'POST', { firstName: 'Quirin', lastName: 'Wartend', city: 'Linz', roles: ['service'], trainings: [] })
 try {

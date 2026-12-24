@@ -1,6 +1,6 @@
 // New client with its locations.
 // ponytail: three inserts, not one transaction; if a later one fails the client exists without (some) locations.
-// Move into a database function if that ever bites. Coordinates are the city centre until addresses are geocoded.
+// TODO: Move into a database function if that ever bites. Coordinates are the city centre until addresses are geocoded.
 import type { City } from '#shared/types/crewcall'
 import { cityCenter } from '#shared/utils/match'
 
@@ -15,6 +15,13 @@ export default defineEventHandler(async (event) => {
     return { name: optStr(v?.name, 'Name des Einsatzorts', 200) ?? name, address: str(v?.address, 'Adresse', 300), city, ...cityCenter[city] }
   })
   const c = body?.contact ?? {}
+  const postal = (a: any, what: string) => ({
+    street: str(a?.street, `${what}: Straße`, 200),
+    zip: /^[0-9]{4,5}$/.test(a?.zip ?? '') ? a.zip as string : (() => { throw createError({ statusCode: 400, message: `${what}: PLZ hat 4 oder 5 Ziffern` }) })(),
+    city: str(a?.city, `${what}: Ort`, 100),
+  })
+  const address = postal(body?.address, 'Firmenadresse')
+  const billing = body?.billingAddress ? postal(body.billingAddress, 'Rechnungsadresse') : undefined
 
   const [client] = await db('clients', {
     method: 'POST',
@@ -22,7 +29,13 @@ export default defineEventHandler(async (event) => {
       name,
       type: optStr(body?.type, 'Art'),
       uid: optStr(body?.uid, 'UID', 11),
-      billing_address: optStr(body?.billingAddress, 'Rechnungsadresse', 500),
+      company_street: address.street,
+      company_zip: address.zip,
+      company_city: address.city,
+      billing_same_as_company: !billing,
+      billing_street: billing?.street ?? null,
+      billing_zip: billing?.zip ?? null,
+      billing_city: billing?.city ?? null,
       contact_name: optStr(c.name, 'Ansprechperson', 200),
       contact_role: optStr(c.role, 'Funktion', 200),
       contact_phone: optStr(c.phone, 'Telefon', 50),

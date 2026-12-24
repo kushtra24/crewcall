@@ -1,4 +1,4 @@
-// ponytail: demo login = a flag in localStorage. Live: Supabase Auth session, checked here the same way.
+// TODO: ponytail: demo login = a flag in localStorage. Live: Supabase Auth session, checked here the same way.
 export const PLANNER_KEY = 'crewcall-planner'
 
 export default defineNuxtRouteMiddleware((to) => {

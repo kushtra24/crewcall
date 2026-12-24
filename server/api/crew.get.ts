@@ -1,6 +1,6 @@
 // Everything the app needs on start, shaped like shared/types/crewcall.ts.
 // ponytail: no auth check and no paging yet (whole pool in one response, PostgREST caps at 1000 rows per table).
-// Add the session check with real logins; page or filter once the pool outgrows that.
+// TODO: Add the session check with real logins; page or filter once the pool outgrows that.
 import type { TeamMember, Venue } from '#shared/types/crewcall'
 
 export default defineEventHandler(async () => {
