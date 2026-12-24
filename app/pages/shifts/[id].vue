@@ -5,7 +5,7 @@ import type { Tone } from '~/components/StatusPill.vue'
 import { fmtAgo } from '~/utils/format'
 
 const route = useRoute()
-const { shifts, students, invitations, event, venue, client, filled, invite } = useCrew()
+const { shifts, students, activeStudents, invitations, event, venue, client, filled, invite } = useCrew()
 
 const found = shifts.find(s => s.id === route.params.id)
 if (!found) throw createError({ statusCode: 404, statusMessage: 'Schicht nicht gefunden', fatal: true })
@@ -22,7 +22,7 @@ const headerTone = computed<Tone>(() => (isFull.value ? 'confirmed' : done.value
 // Everyone already asked for this shift is in the live column, not in the lists.
 const asked = computed(() => new Set(invitations.value.filter(i => i.shiftId === shift.id).map(i => i.studentId)))
 const suggestions = computed(() =>
-  suggestStaff(shift, v, e.clientId, students, invitations.value, shifts).filter(sug => !asked.value.has(sug.student.id)),
+  suggestStaff(shift, v, e.clientId, activeStudents.value, invitations.value, shifts).filter(sug => !asked.value.has(sug.student.id)),
 )
 
 // Default: invite about twice as many as places are open (not everyone answers), Telegram users first.
@@ -59,7 +59,7 @@ watch(q, () => (page.value = 1))
 const statusOf = computed(() => new Map(invitations.value.filter(i => i.shiftId === shift.id).map(i => [i.studentId, i.status])))
 const manualAll = computed(() => {
   const terms = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  return students
+  return activeStudents.value
     .filter((s) => {
       const text = `${s.firstName} ${s.lastName} ${s.city} ${s.roles.map(r => roleLabel[r]).join(' ')}`.toLowerCase()
       return terms.every(t => text.includes(t))
@@ -91,6 +91,7 @@ const groups: { status: InvitationStatus, label: string, tone: Tone }[] = [
   { status: 'invited', label: 'Eingeladen', tone: 'invited' },
   { status: 'declined', label: 'Abgelehnt', tone: 'cancelled' },
   { status: 'withdrawn', label: 'Abgesagt nach Zusage', tone: 'cancelled' },
+  { status: 'cancelled', label: 'Schicht abgesagt', tone: 'pending' },
   { status: 'full', label: 'Zu spät (voll)', tone: 'pending' },
 ]
 const live = computed(() => groups.map(g => ({
@@ -198,6 +199,10 @@ const chipGrey = 'rounded-full bg-light-surface-container-low px-2.5 py-0.5 font
           </label>
         </div>
 
+        <p v-if="shift.cancelledAt" role="status" class="flex items-start gap-2.5 border-b border-status-cancelled/30 bg-status-cancelled-bg px-5 py-3 text-body-md text-on-status-cancelled-bg">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">event_busy</span>
+          <span>Diese Schicht wurde am {{ fmtDate(shift.cancelledAt) }} abgesagt<template v-if="shift.cancelReason">: {{ shift.cancelReason }}</template>. Einladen ist nicht mehr möglich.</span>
+        </p>
         <TeamBoard v-if="mode === 'team'" v-model:open-id="teamOpenId" :shift="shift" :now="now" @replace="findReplacement" />
 
         <div v-else-if="isFull" class="px-5 py-12 text-center text-body-md text-light-on-surface-variant">
@@ -286,7 +291,7 @@ const chipGrey = 'rounded-full bg-light-surface-container-low px-2.5 py-0.5 font
           </nav>
         </div>
 
-        <footer v-if="!isFull && mode !== 'team'" class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-light-outline-variant/40 bg-light-surface-container-lowest px-5 py-4">
+        <footer v-if="!isFull && !shift.cancelledAt && mode !== 'team'" class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-light-outline-variant/40 bg-light-surface-container-lowest px-5 py-4">
           <div>
             <p class="font-title text-title-sm tabular-nums">{{ selected.length }} ausgewählt</p>
             <p v-if="selected.length && selected.length < open" class="text-body-sm text-status-invited">Weniger als offene Plätze. Nicht alle sagen zu.</p>

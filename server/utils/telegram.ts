@@ -28,17 +28,31 @@ const when = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(iso).to
 const euro = (n: number) => n.toLocaleString('de-AT', { style: 'currency', currency: 'EUR' })
 
 // Invitation with everything the message shows, in one PostgREST query.
-export const INVITE_SELECT = 'id,status,shift_id,telegram_message_id,student:students(first_name,telegram_chat_id),shift:shifts(role,starts_at,ends_at,hourly_pay,event:events(name,meeting_point,dresscode,venue:venues(name,address)))'
+export const INVITE_SELECT = 'id,status,shift_id,student_id,telegram_message_id,telegram_shown_status,student:students(first_name,telegram_chat_id),shift:shifts(role,starts_at,ends_at,hourly_pay,cancel_reason,event:events(name,meeting_point,dresscode,venue:venues(name,address)))'
 
 const finalLine: Record<string, string> = {
-  accepted: '✅ <b>Du bist dabei!</b> Alle Infos findest du in der Crewcall-App.',
-  declined: '❌ Abgelehnt. Danke für die schnelle Rückmeldung!',
+  accepted: '✅ <b>Du bist dabei!</b> Kannst du doch nicht? Über „Details“ kannst du absagen.',
+  declined: '❌ Abgelehnt. Doch Zeit? Über „Details“ kannst du noch zusagen, solange Plätze frei sind.',
   full: '⏱ Diese Schicht ist inzwischen voll besetzt. Danke trotzdem!',
-  withdrawn: 'Du hast abgesagt.',
+  withdrawn: '🚫 Du hast abgesagt. Danke, dass du Bescheid gegeben hast.',
 }
+
+/**
+ * Link into the student app, logged in as that person.
+ * ponytail: ?als=<id> is the demo login; with real logins this becomes a signed one-time link.
+ */
+let linksRejected = false // Telegram refused our link once (e.g. a local address): keep messages working without it
+const appLink = (studentId: string, path: string) => {
+  const base = useRuntimeConfig().public.appUrl
+  return base && !linksRejected ? `${base.replace(/\/$/, '')}${path}?als=${encodeURIComponent(studentId)}` : undefined
+}
+// Telegram only allows https addresses in buttons; a local http address goes into the text as a link instead.
+const linkParts = (url: string | undefined, label: string) =>
+  !url ? {} : url.startsWith('https://') ? { button: [{ text: label, url }] } : { line: `\n🔗 <a href="${url}">${label}</a>` }
 
 /** Message text for an invitation; with a final status, the answer replaces the "first come" hint. */
 export function inviteText(inv: Record<string, any>) {
+  const link = linkParts(appLink(inv.student_id, `/app/schichten/${inv.shift_id}`), '📄 Details ansehen')
   const sh = inv.shift
   const e = sh.event
   return [
@@ -51,13 +65,21 @@ export function inviteText(inv: Record<string, any>) {
     e.meeting_point ? `🚪 Treffpunkt: ${esc(e.meeting_point)}` : null,
     e.dresscode ? `👔 Dresscode: ${esc(e.dresscode)}` : null,
     '',
-    finalLine[inv.status] ?? 'Wer zuerst zusagt, bekommt den Platz.',
+    inv.status === 'cancelled'
+      ? `🚫 <b>Abgesagt von Gastro Exclusive.</b>${sh.cancel_reason ? ` Grund: ${esc(sh.cancel_reason)}` : ''} Du musst nichts tun.`
+      : finalLine[inv.status] ?? 'Wer zuerst zusagt, bekommt den Platz.',
+    link.line ?? null,
   ].filter(x => x !== null).join('\n')
 }
 
-const buttons = (id: string) => ({
-  inline_keyboard: [[{ text: '✅ Annehmen', callback_data: `r:${id}:1` }, { text: '❌ Ablehnen', callback_data: `r:${id}:0` }]],
-})
+/** Answer buttons while open, plus the details button if the app has an https address. */
+function keyboard(inv: Record<string, any>) {
+  const link = linkParts(appLink(inv.student_id, `/app/schichten/${inv.shift_id}`), '📄 Details ansehen')
+  const rows: object[][] = []
+  if (inv.status === 'invited') rows.push([{ text: '✅ Annehmen', callback_data: `r:${inv.id}:1` }, { text: '❌ Ablehnen', callback_data: `r:${inv.id}:0` }])
+  if (link.button) rows.push(link.button)
+  return { inline_keyboard: rows }
+}
 
 /**
  * Send invitation messages to everyone with a linked chat.
@@ -70,19 +92,28 @@ export async function sendInvites(ids: string[]) {
   for (const inv of rows) {
     const chat = inv.student?.telegram_chat_id
     if (!chat) continue
-    const msg = await tg<{ message_id: number }>('sendMessage', { chat_id: chat, text: inviteText(inv), parse_mode: 'HTML', reply_markup: buttons(inv.id) })
-    if (msg) await db(`invitations?id=eq.${encodeURIComponent(inv.id)}`, { method: 'PATCH', body: { telegram_message_id: msg.message_id } })
+    const send = () => tg<{ message_id: number }>('sendMessage', { chat_id: chat, text: inviteText(inv), parse_mode: 'HTML', reply_markup: keyboard(inv) })
+    let msg = await send()
+    if (!msg && useRuntimeConfig().public.appUrl && !linksRejected) {
+      linksRejected = true // retry once without the app link
+      if ((msg = await send())) console.warn('[telegram] links to NUXT_PUBLIC_APP_URL are rejected by Telegram, sending without them')
+      else linksRejected = false
+    }
+    if (msg) await db(`invitations?id=eq.${encodeURIComponent(inv.id)}`, { method: 'PATCH', body: { telegram_message_id: msg.message_id, telegram_shown_status: inv.status } })
     await new Promise(r => setTimeout(r, 40))
   }
 }
 
-/** After answers on a shift: replace the buttons of every answered or no-longer-open invitation with the result. */
-export async function settleMessages(shiftId: string) {
+/**
+ * Update Telegram messages of a shift: after an answer only those whose shown answer is out of date;
+ * with force (the shift itself was edited) all of them.
+ */
+export async function settleMessages(shiftId: string, force = false) {
   if (!telegramEnabled()) return
-  const rows = await db(`invitations?shift_id=eq.${encodeURIComponent(shiftId)}&status=neq.invited&telegram_message_id=not.is.null&select=${INVITE_SELECT}`)
-  for (const inv of rows) {
-    await tg('editMessageText', { chat_id: inv.student.telegram_chat_id, message_id: inv.telegram_message_id, text: inviteText(inv), parse_mode: 'HTML' })
-    await db(`invitations?id=eq.${encodeURIComponent(inv.id)}`, { method: 'PATCH', body: { telegram_message_id: null } })
+  const rows = await db(`invitations?shift_id=eq.${encodeURIComponent(shiftId)}&telegram_message_id=not.is.null&select=${INVITE_SELECT}`)
+  for (const inv of rows.filter(r => (force || r.status !== r.telegram_shown_status) && r.student?.telegram_chat_id)) {
+    await tg('editMessageText', { chat_id: inv.student.telegram_chat_id, message_id: inv.telegram_message_id, text: inviteText(inv), parse_mode: 'HTML', reply_markup: keyboard(inv) })
+    await db(`invitations?id=eq.${encodeURIComponent(inv.id)}`, { method: 'PATCH', body: { telegram_shown_status: inv.status } })
   }
 }
 
@@ -102,7 +133,17 @@ export async function handleUpdate(update: Record<string, any>) {
   if (msg?.text?.startsWith('/start')) {
     const token = msg.text.split(' ')[1]
     const chat = msg.chat.id
-    if (!token) return void tg('sendMessage', { chat_id: chat, text: 'Hallo! Verbinde dein Konto über „Telegram verbinden“ in deinem Crewcall-Profil.' })
+    if (!token) {
+      // Already linked: /start (or the menu button) brings the profile link back.
+      const [me] = await db(`students?telegram_chat_id=eq.${chat}&select=id,first_name`)
+      const profile = me && linkParts(appLink(me.id, '/app/profil'), '👤 Mein Profil')
+      return void tg('sendMessage', {
+        chat_id: chat,
+        parse_mode: 'HTML',
+        text: me ? `Hallo ${esc(me.first_name)}! Neue Einladungen kommen automatisch hier an.${profile?.line ?? ''}` : 'Hallo! Verbinde dein Konto über „Telegram verbinden“ in deinem Crewcall-Profil.',
+        reply_markup: profile?.button ? { inline_keyboard: [profile.button] } : undefined,
+      })
+    }
     const [student] = await db(`students?telegram_link_token=eq.${encodeURIComponent(token)}&telegram_link_expires_at=gt.${new Date().toISOString()}&select=id,first_name`)
     if (!student) return void tg('sendMessage', { chat_id: chat, text: 'Dieser Link ist abgelaufen. Bitte im Crewcall-Profil neu auf „Telegram verbinden“ tippen.' })
     // A chat belongs to one person: unlink it from anyone else first (e.g. a shared test phone).
@@ -111,7 +152,13 @@ export async function handleUpdate(update: Record<string, any>) {
       method: 'PATCH',
       body: { telegram_chat_id: chat, telegram_connected: true, telegram_link_token: null, telegram_link_expires_at: null },
     })
-    return void tg('sendMessage', { chat_id: chat, text: `Verbunden, ${student.first_name}! Ab jetzt bekommst du Einladungen zu passenden Schichten hier. Antworte mit den Knöpfen unter der Nachricht.` })
+    const profile = linkParts(appLink(student.id, '/app/profil'), '👤 Mein Profil')
+    return void tg('sendMessage', {
+      chat_id: chat,
+      parse_mode: 'HTML',
+      text: `Verbunden, ${esc(student.first_name)}! Ab jetzt bekommst du Einladungen zu passenden Schichten hier. Antworte mit den Knöpfen unter der Nachricht.${profile.line ?? ''}`,
+      reply_markup: profile.button ? { inline_keyboard: [profile.button] } : undefined,
+    })
   }
 
   const cb = update.callback_query
@@ -124,4 +171,46 @@ export async function handleUpdate(update: Record<string, any>) {
   const status = rows.find(r => r.id === inv.id)?.status
   await tg('answerCallbackQuery', { callback_query_id: cb.id, text: status === 'accepted' ? 'Du bist dabei!' : status === 'full' ? 'Leider schon voll.' : 'Abgelehnt.' })
   await settleMessages(inv.shift_id)
+}
+
+/**
+ * Tell people about a change or cancellation of their shift with a new message (edits don't notify),
+ * then bring the original invitation messages up to date.
+ */
+export async function notifyShift(shiftId: string, studentIds: string[], title: string, lines: string[]) {
+  if (!telegramEnabled()) return
+  if (studentIds.length) {
+    const rows = await db(`invitations?shift_id=eq.${encodeURIComponent(shiftId)}&student_id=in.(${studentIds.map(encodeURIComponent).join(',')})&select=${INVITE_SELECT}`)
+    for (const inv of rows) {
+      const chat = inv.student?.telegram_chat_id
+      if (!chat) continue
+      const sh = inv.shift
+      const link = linkParts(appLink(inv.student_id, `/app/schichten/${inv.shift_id}`), '📄 Details ansehen')
+      await tg('sendMessage', {
+        chat_id: chat,
+        parse_mode: 'HTML',
+        text: [
+          title,
+          `<b>${esc(roleLabel[sh.role as Role])} · ${esc(sh.event.name)}</b>, ${when(sh.starts_at, { weekday: 'short', day: '2-digit', month: '2-digit' })}`,
+          '',
+          ...lines.map(esc),
+          link.line ?? null,
+        ].filter(x => x !== null).join('\n'),
+        reply_markup: link.button ? { inline_keyboard: [link.button] } : undefined,
+      })
+      await new Promise(r => setTimeout(r, 40))
+    }
+  }
+  await settleMessages(shiftId, true)
+}
+
+/** After cancel_shift / cancel_event: confirmed people get a message, everyone's invitation message is updated. */
+export async function notifyCancelled(changed: { id: string, previous: string }[], reason: string) {
+  if (!telegramEnabled() || !changed.length) return
+  const rows = await db(`invitations?id=in.(${changed.map(c => encodeURIComponent(c.id)).join(',')})&select=id,shift_id,student_id`)
+  const wasConfirmed = new Set(changed.filter(c => c.previous === 'accepted').map(c => c.id))
+  for (const shiftId of new Set(rows.map(r => r.shift_id as string))) {
+    const confirmed = rows.filter(r => r.shift_id === shiftId && wasConfirmed.has(r.id)).map(r => r.student_id)
+    await notifyShift(shiftId, confirmed, '❗ Schicht abgesagt', [`Grund: ${reason}`, 'Du musst nichts tun. Danke für deine Zusage!'])
+  }
 }

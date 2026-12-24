@@ -6,7 +6,7 @@ export type Row = Record<string, any>
 
 export async function db<T = Row[]>(path: string, opts: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE', body?: unknown, onConflict?: 'ignore' | 'merge' } = {}) {
   const { supabaseUrl, supabaseSecretKey } = useRuntimeConfig()
-  if (!supabaseSecretKey) throw createError({ statusCode: 500, statusMessage: 'NUXT_SUPABASE_SECRET_KEY fehlt (siehe .env.example)' })
+  if (!supabaseSecretKey) throw createError({ statusCode: 500, message: 'NUXT_SUPABASE_SECRET_KEY fehlt (siehe .env.example)' })
   try {
     return await $fetch<T>(`${supabaseUrl}/rest/v1/${path}`, {
       method: opts.method ?? 'GET',
@@ -20,13 +20,13 @@ export async function db<T = Row[]>(path: string, opts: { method?: 'GET' | 'POST
   catch (err: any) {
     const status = err?.response?.status
     // 4xx = the data broke a rule in the database (enum, check, foreign key): the caller sent something invalid.
-    if (status && status < 500) throw createError({ statusCode: 400, statusMessage: err.data?.message ?? 'Ungültige Daten' })
-    throw createError({ statusCode: 503, statusMessage: `Datenbank nicht erreichbar (npm run db:start?): ${err?.message}` })
+    if (status && status < 500) throw createError({ statusCode: 400, message: err.data?.message ?? 'Ungültige Daten' })
+    throw createError({ statusCode: 503, message: `Datenbank nicht erreichbar (npm run db:start?): ${err?.message}` })
   }
 }
 
 // Input checks at the API boundary. Enums, ranges and references are enforced by the database itself.
-const bad = (name: string) => createError({ statusCode: 400, statusMessage: `${name} fehlt oder ist ungültig` })
+const bad = (name: string) => createError({ statusCode: 400, message: `${name} fehlt oder ist ungültig` })
 export const str = (v: unknown, name: string, max = 2000) => {
   if (typeof v !== 'string' || !v.trim() || v.length > max) throw bad(name)
   return v.trim()
@@ -83,6 +83,8 @@ export const toStudent = (s: Row): Student => ({
     : undefined,
   shiftsByClient: Object.fromEntries(s.student_client_shifts.map((x: Row) => [x.client_id, x.shifts])),
   blockedByClients: s.client_blocks.map((x: Row) => x.client_id),
+  deactivatedAt: iso(s.deactivated_at),
+  erasedAt: iso(s.erased_at),
 })
 
 export const toEvent = (e: Row): CrewEvent => ({
@@ -95,6 +97,8 @@ export const toEvent = (e: Row): CrewEvent => ({
   meetingPoint: e.meeting_point,
   contact: e.contact_member_id ? { kind: 'team', memberId: e.contact_member_id } : { kind: 'client', text: e.contact_text },
   demo: e.demo,
+  cancelledAt: iso(e.cancelled_at),
+  cancelReason: e.cancel_reason ?? undefined,
 })
 
 export const toShift = (s: Row): Shift => ({
@@ -106,6 +110,8 @@ export const toShift = (s: Row): Shift => ({
   places: s.places,
   hourlyPay: Number(s.hourly_pay),
   requiredTrainings: s.required_trainings,
+  cancelledAt: iso(s.cancelled_at),
+  cancelReason: s.cancel_reason ?? undefined,
 })
 
 export const toInvitation = (i: Row): Invitation => ({
@@ -131,6 +137,6 @@ export const toRequest = (r: Row): QualificationRequest => ({
 
 export const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id, undefined, { numeric: true }) // s2 before s10
 export const one = <T>(rows: T[]) => {
-  if (!rows[0]) throw createError({ statusCode: 404, statusMessage: 'Nicht gefunden' })
+  if (!rows[0]) throw createError({ statusCode: 404, message: 'Nicht gefunden' })
   return rows[0]
 }

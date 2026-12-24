@@ -3,7 +3,7 @@ definePageMeta({ layout: 'student', hideNav: true })
 
 const route = useRoute()
 const { me } = useMe()
-const { invitations, shifts, event, venue, filled, respond } = useCrew()
+const { invitations, shifts, event, venue, filled, respond, withdraw, busy } = useCrew()
 if (!me.value) navigateTo('/app/login', { replace: true })
 
 const found = shifts.find(s => s.id === route.params.id)
@@ -20,6 +20,15 @@ async function answer(accept: boolean) {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 const free = computed(() => shift.places - filled(shift))
+
+// Changed their mind: cancel a confirmed shift (the planner sees it at once and looks for a replacement).
+const cancelling = ref(false)
+const reason = ref('')
+async function cancel() {
+  await withdraw(inv.value!, reason.value.trim())
+  cancelling.value = false
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
 const hours = (new Date(shift.end).getTime() - new Date(shift.start).getTime()) / 3_600_000
 const fmtH = hours.toLocaleString('de-AT', { maximumFractionDigits: 1 })
 const weekday = new Date(shift.start).toLocaleDateString('de-AT', { weekday: 'long' })
@@ -30,6 +39,7 @@ const badge = computed(() => {
     case 'declined': return { tone: 'pending', label: 'Abgelehnt' } as const
     case 'withdrawn': return { tone: 'cancelled', label: 'Abgesagt' } as const
     case 'full': return { tone: 'cancelled', label: 'Voll' } as const
+    case 'cancelled': return { tone: 'pending', label: 'Abgesagt' } as const
     default: return { tone: 'invited', label: free.value === 1 ? 'noch 1 Platz frei' : `noch ${free.value} Plätze frei` } as const
   }
 })
@@ -38,6 +48,7 @@ const banner = computed(() => {
     case 'accepted': return { icon: 'check_circle', text: 'Du bist dabei. Die Bestätigung kommt auch per Telegram.', cls: 'bg-status-confirmed-bg text-on-status-confirmed-bg border-status-confirmed/20' }
     case 'withdrawn': return { icon: 'event_busy', text: 'Du hast diese Schicht abgesagt. Die Disposition sucht Ersatz.', cls: 'bg-status-cancelled-bg text-on-status-cancelled-bg border-status-cancelled/20' }
     case 'declined': return { icon: 'info', text: 'Du hast diese Schicht abgelehnt.', cls: 'bg-status-pending-bg text-on-status-pending-bg border-status-pending/20' }
+    case 'cancelled': return { icon: 'event_busy', text: `Gastro Exclusive hat diese Schicht abgesagt${shift.cancelReason ? `: ${shift.cancelReason}` : ''}. Du musst nichts tun.`, cls: 'bg-status-pending-bg text-on-status-pending-bg border-status-pending/20' }
     case 'full': return { icon: 'event_busy', text: 'Diese Schicht ist leider bereits voll.', cls: 'bg-status-cancelled-bg text-on-status-cancelled-bg border-status-cancelled/20' }
     default: return undefined
   }
@@ -148,14 +159,30 @@ const tile = 'flex flex-col gap-0.5 rounded-md bg-light-surface-container-low p-
           <span class="material-symbols-outlined text-[20px] text-light-primary" aria-hidden="true">support_agent</span>Ansprechperson
         </h2>
         <EventContactCard :contact="e.contact" />
-        <p v-if="inv.status === 'accepted'" class="text-body-sm text-light-on-surface-variant">Du kannst doch nicht? Bitte melde dich so früh wie möglich bei der Disposition, damit wir Ersatz finden.</p>
+        <template v-if="inv.status === 'accepted'">
+          <p class="text-body-sm text-light-on-surface-variant">Du kannst doch nicht? Sag so früh wie möglich ab, damit wir Ersatz finden.</p>
+          <button v-if="!cancelling" type="button" class="self-start font-label text-label-md text-status-cancelled underline" @click="cancelling = true">Schicht absagen</button>
+          <form v-else class="flex flex-col gap-2" @submit.prevent="cancel">
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md">Warum kannst du nicht?</span>
+              <input v-model="reason" required maxlength="300" placeholder="z. B. krank, Prüfung verschoben" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary/30">
+            </label>
+            <div class="flex gap-2">
+              <button type="button" class="flex-1 rounded-full border border-light-outline-variant px-4 py-2 font-label text-label-md" @click="cancelling = false">Doch nicht</button>
+              <button type="submit" :disabled="busy > 0" class="flex-1 rounded-full bg-status-cancelled px-4 py-2 font-label text-label-md text-white disabled:opacity-40">Verbindlich absagen</button>
+            </div>
+          </form>
+        </template>
       </section>
     </main>
 
     <!-- Action bar: answer while invited, calendar and route once confirmed. -->
-    <footer v-if="inv?.status === 'invited' || inv?.status === 'accepted'" class="fixed inset-x-0 bottom-0 z-30 border-t border-light-outline-variant/40 bg-light-surface-container-lowest px-5 py-3.5 shadow-[0_-4px_20px_rgba(15,23,42,0.05)]">
+    <footer v-if="inv?.status === 'invited' || inv?.status === 'accepted' || (inv?.status === 'declined' && free > 0)" class="fixed inset-x-0 bottom-0 z-30 border-t border-light-outline-variant/40 bg-light-surface-container-lowest px-5 py-3.5 shadow-[0_-4px_20px_rgba(15,23,42,0.05)]">
       <div class="mx-auto grid max-w-md grid-cols-2 gap-3">
-        <template v-if="inv.status === 'invited'">
+        <button v-if="inv.status === 'declined'" type="button" class="col-span-2 rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-lg text-on-ink-navy shadow-sm hover:bg-light-primary" @click="answer(true)">
+          Doch annehmen · {{ free === 1 ? 'noch 1 Platz frei' : `noch ${free} Plätze frei` }}
+        </button>
+        <template v-else-if="inv.status === 'invited'">
           <button type="button" class="rounded-full border border-light-outline-variant bg-light-surface-container-lowest px-5 py-2.5 font-label text-label-lg shadow-sm hover:bg-light-surface-container-low" @click="answer(false)">Ablehnen</button>
           <button type="button" class="rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-lg text-on-ink-navy shadow-sm hover:bg-light-primary active:scale-[0.98]" @click="answer(true)">Annehmen</button>
         </template>

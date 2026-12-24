@@ -15,6 +15,7 @@ export default defineNuxtConfig({
     telegramWebhookSecret: '',
     public: {
       telegramBot: '', // bot username without @, for the t.me link in the student profile
+      appUrl: '', // address students open the app at, for links in Telegram, e.g. http://192.168.178.20:3000
     },
   },
   css: ['~/assets/css/main.css'],

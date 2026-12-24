@@ -2,7 +2,7 @@
 import type { Shift } from '#shared/types/crewcall'
 import type { Tone } from '~/components/StatusPill.vue'
 
-const { events, shifts, students, invitations, count, venue, event, eventSummary } = useCrew()
+const { events, shifts, activeStudents: students, invitations, count, venue, event, eventSummary } = useCrew()
 
 const clientDialog = ref<{ open: () => void }>()
 
@@ -20,7 +20,7 @@ const greeting = hour < 11 ? 'Guten Morgen' : hour < 18 ? 'Guten Tag' : 'Guten A
 const todayLabel = now.toLocaleDateString('de-AT', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })
 
 const kpi = computed(() => {
-  const week = shifts.filter(s => within(s.start, 7))
+  const week = shifts.filter(s => !s.cancelledAt && within(s.start, 7))
   const places = sum(week, s => s.places)
   const done = sum(week, filled)
   return {
@@ -31,7 +31,7 @@ const kpi = computed(() => {
     places,
     waiting: invitations.value.filter(i => i.status === 'invited').length,
     waitingShifts: new Set(invitations.value.filter(i => i.status === 'invited').map(i => i.shiftId)).size,
-    reachable: students.filter(s => s.telegramConnected).length,
+    reachable: students.value.filter(s => s.telegramConnected).length,
   }
 })
 
@@ -45,7 +45,7 @@ const upcoming = computed(() =>
 
 const attention = computed(() =>
   shifts
-    .filter(s => within(s.start, 2) && filled(s) < s.places)
+    .filter(s => !s.cancelledAt && within(s.start, 2) && filled(s) < s.places)
     .sort(byStart)
     .map((s) => {
       const waiting = count(s.id, 'invited')

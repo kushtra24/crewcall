@@ -5,7 +5,7 @@ import { cityCenter } from '#shared/utils/match'
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
   const city = str(body?.city, 'Stadt') as City
-  if (!cityCenter[city]) throw createError({ statusCode: 400, statusMessage: 'Stadt ist ungültig' })
+  if (!cityCenter[city]) throw createError({ statusCode: 400, message: 'Stadt ist ungültig' })
   const [row] = await db('students', {
     method: 'POST',
     body: {

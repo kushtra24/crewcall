@@ -2,12 +2,12 @@
 definePageMeta({ layout: 'student' })
 
 const { meId } = useMe()
-const { students, invitations } = useCrew()
+const { activeStudents, invitations } = useCrew()
 
 // Demo login: offer the people who have something to answer, so the demo shows the interesting case.
 // Search finds anyone else, e.g. a person you just added to test with your own Telegram.
 const q = ref('')
-const people = computed(() => students
+const people = computed(() => activeStudents.value
   .filter(s => !q.value.trim() || `${s.firstName} ${s.lastName}`.toLowerCase().includes(q.value.trim().toLowerCase()))
   .map(s => ({
     s,

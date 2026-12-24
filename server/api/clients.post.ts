@@ -7,11 +7,11 @@ import { cityCenter } from '#shared/utils/match'
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
   const venuesIn = Array.isArray(body?.venues) ? body.venues : []
-  if (!venuesIn.length) throw createError({ statusCode: 400, statusMessage: 'Mindestens ein Einsatzort' })
+  if (!venuesIn.length) throw createError({ statusCode: 400, message: 'Mindestens ein Einsatzort' })
   const name = str(body?.name, 'Firmenname', 200)
   const venueRows = venuesIn.map((v: any) => {
     const city = str(v?.city, 'Stadt') as City
-    if (!cityCenter[city]) throw createError({ statusCode: 400, statusMessage: 'Stadt ist ungültig' })
+    if (!cityCenter[city]) throw createError({ statusCode: 400, message: 'Stadt ist ungültig' })
     return { name: optStr(v?.name, 'Name des Einsatzorts', 200) ?? name, address: str(v?.address, 'Adresse', 300), city, ...cityCenter[city] }
   })
   const c = body?.contact ?? {}

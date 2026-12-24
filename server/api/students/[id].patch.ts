@@ -2,9 +2,9 @@
 // ponytail: no check that it's really them until students log in for real.
 const SLOTS = ['vormittag', 'nachmittag', 'abend', 'nacht']
 const week = (v: unknown) => {
-  if (!v || typeof v !== 'object' || Array.isArray(v)) throw createError({ statusCode: 400, statusMessage: 'Verfügbarkeit ist ungültig' })
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw createError({ statusCode: 400, message: 'Verfügbarkeit ist ungültig' })
   for (const [day, slots] of Object.entries(v)) {
-    if (!/^[0-6]$/.test(day) || !Array.isArray(slots) || slots.some(x => !SLOTS.includes(x))) throw createError({ statusCode: 400, statusMessage: 'Verfügbarkeit ist ungültig' })
+    if (!/^[0-6]$/.test(day) || !Array.isArray(slots) || slots.some(x => !SLOTS.includes(x))) throw createError({ statusCode: 400, message: 'Verfügbarkeit ist ungültig' })
   }
   return v
 }

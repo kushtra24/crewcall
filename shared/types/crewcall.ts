@@ -60,6 +60,10 @@ export interface Student {
   availabilityByWeek?: Record<string, WeekAvailability> // Monday 'YYYY-MM-DD' -> that week only, overrides the standard
   shiftsByClient: Record<string, number> // clientId -> shifts worked there
   blockedByClients: string[]
+  /** Soft delete: no longer suggested, invitable or listed in the pool. */
+  deactivatedAt?: string
+  /** GDPR erasure done: personal data gone, only an anonymous stub for past head counts. */
+  erasedAt?: string
 }
 
 export interface CrewEvent {
@@ -72,6 +76,8 @@ export interface CrewEvent {
   meetingPoint: string // where and when to report
   contact: EventContact
   demo?: boolean // seeded test event: replies and check-ins are simulated
+  cancelledAt?: string
+  cancelReason?: string
 }
 
 export interface Shift {
@@ -83,6 +89,8 @@ export interface Shift {
   places: number
   hourlyPay: number
   requiredTrainings: Training[]
+  cancelledAt?: string
+  cancelReason?: string
 }
 
 /** A student asks to have a role or training added; a planner approves it before matching uses it. */
@@ -98,7 +106,8 @@ export interface QualificationRequest {
 }
 
 // withdrawn = said yes, then cancelled (last minute); the place opens up again.
-export type InvitationStatus = 'invited' | 'accepted' | 'declined' | 'full' | 'withdrawn'
+// cancelled = the agency cancelled the shift or event.
+export type InvitationStatus = 'invited' | 'accepted' | 'declined' | 'full' | 'withdrawn' | 'cancelled'
 
 /** Shift day: what a confirmed student reported (Telegram buttons) or what the planner set after a call. */
 export type OnSiteStatus = 'unterwegs' | 'verspaetet' | 'angekommen' | 'arbeitet'

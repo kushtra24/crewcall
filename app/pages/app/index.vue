@@ -24,6 +24,8 @@ const open = computed(() => mine.value.filter(m => m.i.status === 'invited'))
 const confirmed = computed(() => mine.value.filter(m => m.i.status === 'accepted'))
 // Shifts that filled up before this person answered: the bot tells them, so the app does too.
 const missed = computed(() => mine.value.filter(m => m.i.status === 'full'))
+// Cancelled by the agency: shown so nobody wonders where a confirmed shift went.
+const called = computed(() => mine.value.filter(m => m.i.status === 'cancelled'))
 
 const notice = ref<{ tone: Tone, text: string }>()
 // full class names, so Tailwind finds them
@@ -135,6 +137,13 @@ async function answer(m: { i: Invitation, sh: typeof shifts[number], e: { name: 
       <section v-if="missed.length" aria-labelledby="h-missed" class="flex flex-col gap-2">
         <h2 id="h-missed" class="font-label text-label-md text-light-on-surface-variant">Schon voll besetzt</h2>
         <p v-for="m in missed" :key="m.i.id" class="flex justify-between gap-2 rounded-md bg-light-surface-container-low/70 px-3 py-2 text-body-sm text-light-on-surface-variant">
+          <span class="truncate">{{ m.e.name }} · {{ roleLabel[m.sh.role] }}</span>
+          <span class="shrink-0 tabular-nums">{{ fmtDate(m.sh.start) }}</span>
+        </p>
+      </section>
+      <section v-if="called.length" aria-labelledby="h-called" class="flex flex-col gap-2">
+        <h2 id="h-called" class="font-label text-label-md text-light-on-surface-variant">Von Gastro Exclusive abgesagt</h2>
+        <p v-for="m in called" :key="m.i.id" class="flex justify-between gap-2 rounded-md bg-light-surface-container-low/70 px-3 py-2 text-body-sm text-light-on-surface-variant">
           <span class="truncate">{{ m.e.name }} · {{ roleLabel[m.sh.role] }}</span>
           <span class="shrink-0 tabular-nums">{{ fmtDate(m.sh.start) }}</span>
         </p>

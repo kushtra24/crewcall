@@ -7,7 +7,7 @@ const base = process.argv[2] ?? 'http://localhost:3000'
 const call = async (path: string, method = 'GET', body?: unknown) => {
   const res = await fetch(`${base}${path}`, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
   const data = await res.json()
-  if (!res.ok) throw Object.assign(new Error(`${method} ${path} → ${res.status} ${data.statusMessage}`), { status: res.status })
+  if (!res.ok) throw Object.assign(new Error(`${method} ${path} → ${res.status} ${data.message}`), { status: res.status })
   return data
 }
 const rest = (path: string, method = 'GET') => fetch(`${process.env.NUXT_SUPABASE_URL}/rest/v1/${path}`, { method, headers: { apikey: process.env.NUXT_SUPABASE_SECRET_KEY! } })

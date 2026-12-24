@@ -26,7 +26,7 @@ const c = computed(() => client(props.event.clientId))
     </div>
     <div class="shrink-0 sm:w-44">
       <FillBar v-if="x.roles.length" :filled="x.f" :total="x.p" />
-      <span v-else class="font-label text-label-md text-light-primary">Schichten anlegen →</span>
+      <span v-else-if="!x.cancelled" class="font-label text-label-md text-light-primary">Schichten anlegen →</span>
     </div>
   </NuxtLink>
 </template>

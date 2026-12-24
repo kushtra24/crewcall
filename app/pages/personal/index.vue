@@ -7,7 +7,7 @@ function viewAsStudent(id: string) {
   meId.value = id
   navigateTo('/app/profil')
 }
-const { students, invitations, shifts, event, client, requests, decide, createStudent, busy } = useCrew()
+const { students, activeStudents, invitations, shifts, event, client, requests, decide, createStudent, deactivateStudent, reactivateStudent, eraseStudent, busy } = useCrew()
 
 const cities: City[] = ['Wien', 'Salzburg', 'Linz', 'Graz']
 const roles = Object.keys(roleLabel) as Role[]
@@ -21,7 +21,10 @@ const role = ref<Role | ''>('')
 const training = ref<Training | ''>('')
 const day = ref<Weekday | ''>('')
 const onlyRequests = ref(false)
-const openRequests = computed(() => requests.value.filter(r => r.status === 'open'))
+// Soft-deleted people live in their own list; erased ones (DSGVO) appear nowhere.
+const showDeactivated = ref(false)
+const deactivated = computed(() => students.filter(s => s.deactivatedAt && !s.erasedAt))
+const openRequests = computed(() => requests.value.filter(r => r.status === 'open' && !students.find(s => s.id === r.studentId)?.deactivatedAt))
 const openFor = (id: string) => openRequests.value.filter(r => r.studentId === id)
 
 type SortKey = 'name' | 'city' | 'rating' | 'reliability' | 'hours'
@@ -39,7 +42,7 @@ const sortValue: Record<SortKey, (s: Student) => string | number> = {
 const rows = computed(() => {
   const terms = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const val = sortValue[sort.value.key]
-  return students
+  return (showDeactivated.value ? deactivated.value : activeStudents.value)
     .filter(s => !city.value || s.city === city.value)
     .filter(s => !role.value || s.roles.includes(role.value))
     .filter(s => !training.value || s.trainings.includes(training.value))
@@ -59,7 +62,7 @@ const rows = computed(() => {
 // Pagination, 10 per page
 const PAGE_SIZE = 10
 const page = ref(1)
-watch([q, city, role, training, day, sort, onlyRequests], () => (page.value = 1))
+watch([q, city, role, training, day, sort, onlyRequests, showDeactivated], () => (page.value = 1))
 const pages = computed(() => Math.max(1, Math.ceil(rows.value.length / PAGE_SIZE)))
 const current = computed(() => Math.min(page.value, pages.value))
 const pageRows = computed(() => rows.value.slice((current.value - 1) * PAGE_SIZE, current.value * PAGE_SIZE))
@@ -75,11 +78,13 @@ const selectedId = ref<string>()
 const route = useRoute()
 onMounted(() => {
   const id = route.query.person
-  if (typeof id !== 'string' || !students.some(s => s.id === id)) return
-  selectedId.value = id
+  const s = students.find(s => s.id === id)
+  if (!s || s.erasedAt) return
+  showDeactivated.value = !!s.deactivatedAt
+  selectedId.value = s.id
   nextTick(() => (page.value = Math.floor(rows.value.findIndex(s => s.id === id) / PAGE_SIZE) + 1))
 })
-const selected = computed(() => students.find(s => s.id === selectedId.value))
+const selected = computed(() => students.find(s => s.id === selectedId.value && !s.erasedAt))
 const papers = computed(() => selected.value && fakePapers(selected.value))
 // Street stays hidden until asked for, and hides again when another person is opened.
 // ponytail: client-side only; live, the API returns the full address only to permitted roles and logs the access.
@@ -108,6 +113,28 @@ const experience = computed(() => selected.value
   ? Object.entries(selected.value.shiftsByClient).map(([id, n]) => ({ name: client(id).name, n })).sort((a, b) => b.n - a.n)
   : [])
 const reliabilityClass = (r: number) => r >= 0.9 ? 'text-status-confirmed' : r >= 0.8 ? 'text-status-invited' : 'text-status-cancelled'
+
+// Deactivate (soft delete) and DSGVO erasure, each behind a confirmation.
+const confirmDialog = ref<HTMLDialogElement>()
+const confirmMode = ref<'deactivate' | 'erase'>('deactivate')
+const eraseName = ref('')
+const fullName = (s: Student) => `${s.firstName} ${s.lastName}`
+function ask(mode: 'deactivate' | 'erase') {
+  confirmMode.value = mode
+  eraseName.value = ''
+  confirmDialog.value?.showModal()
+}
+async function confirmAction() {
+  const id = selected.value!.id
+  if (confirmMode.value === 'deactivate') await deactivateStudent(id)
+  else await eraseStudent(id)
+  confirmDialog.value?.close()
+  selectedId.value = undefined
+}
+async function reactivate() {
+  await reactivateStudent(selected.value!.id)
+  selectedId.value = undefined
+}
 
 // "Mitarbeiter:in anlegen"
 const dialog = ref<HTMLDialogElement>()
@@ -140,10 +167,10 @@ const th = 'px-3 py-3 font-label text-label-md text-light-on-surface-variant'
         <div class="flex flex-col gap-1">
           <h1 class="font-headline text-display-lg-mobile md:text-display-lg">Personalpool</h1>
           <p class="text-body-md text-light-on-surface-variant tabular-nums">
-            {{ students.length }} Mitarbeiter:innen · {{ students.filter(s => s.telegramConnected).length }} per Telegram erreichbar
+            {{ activeStudents.length }} Mitarbeiter:innen · {{ activeStudents.filter(s => s.telegramConnected).length }} per Telegram erreichbar
           </p>
           <button
-            v-if="openRequests.length || onlyRequests" type="button" :aria-pressed="onlyRequests"
+            v-if="!showDeactivated && (openRequests.length || onlyRequests)" type="button" :aria-pressed="onlyRequests"
             class="inline-flex items-center gap-1.5 self-start rounded-full px-3 py-1 font-label text-label-md transition-colors"
             :class="onlyRequests ? 'bg-ink-navy text-on-ink-navy' : 'bg-status-invited-bg text-on-status-invited-bg hover:brightness-95'"
             @click="onlyRequests = !onlyRequests"
@@ -152,11 +179,27 @@ const th = 'px-3 py-3 font-label text-label-md text-light-on-surface-variant'
             {{ onlyRequests ? 'Alle anzeigen' : `${openRequests.length} ${openRequests.length === 1 ? 'offene Anfrage' : 'offene Anfragen'}` }}
           </button>
         </div>
-        <button type="button" class="inline-flex items-center gap-2 rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-lg text-on-ink-navy shadow-sm transition-colors hover:bg-light-primary" @click="openDialog">
-          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
-          Mitarbeiter:in anlegen
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button" :aria-pressed="showDeactivated"
+            class="inline-flex items-center gap-2 rounded-full border px-4 py-2.5 font-label text-label-md transition-colors"
+            :class="showDeactivated ? 'border-ink-navy bg-ink-navy text-on-ink-navy' : 'border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container-low'"
+            @click="showDeactivated = !showDeactivated; onlyRequests = false; selectedId = undefined"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ showDeactivated ? 'arrow_back' : 'person_off' }}</span>
+            {{ showDeactivated ? 'Zurück zum Pool' : `Deaktivierte (${deactivated.length})` }}
+          </button>
+          <button type="button" class="inline-flex items-center gap-2 rounded-full bg-ink-navy px-5 py-2.5 font-label text-label-lg text-on-ink-navy shadow-sm transition-colors hover:bg-light-primary" @click="openDialog">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
+            Mitarbeiter:in anlegen
+          </button>
+        </div>
       </header>
+
+      <p v-if="showDeactivated" role="status" class="flex items-start gap-2.5 rounded-md border border-light-outline-variant/50 bg-light-surface-container-low px-4 py-3 text-body-md text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">person_off</span>
+        <span>Deaktivierte Personen werden nirgends vorgeschlagen und können nicht eingeladen werden. Öffne eine Person, um sie zu reaktivieren oder ihre Daten nach DSGVO endgültig zu löschen.</span>
+      </p>
 
       <section aria-label="Suche und Filter" class="flex flex-wrap items-center gap-3">
         <label class="relative min-w-60 flex-1 sm:max-w-sm">
@@ -205,8 +248,8 @@ const th = 'px-3 py-3 font-label text-label-md text-light-on-surface-variant'
             <tbody class="divide-y divide-light-outline-variant/30">
               <tr v-if="!rows.length">
                 <td colspan="8" class="px-5 py-10 text-center">
-                  <p class="font-title text-title-sm">Keine passenden Mitarbeiter:innen gefunden</p>
-                  <p class="mt-1 text-body-sm text-light-on-surface-variant">Passe Suche oder Filter an.</p>
+                  <p class="font-title text-title-sm">{{ showDeactivated && !deactivated.length ? 'Keine deaktivierten Personen' : 'Keine passenden Mitarbeiter:innen gefunden' }}</p>
+                  <p v-if="!showDeactivated || deactivated.length" class="mt-1 text-body-sm text-light-on-surface-variant">Passe Suche oder Filter an.</p>
                 </td>
               </tr>
               <tr
@@ -289,6 +332,11 @@ const th = 'px-3 py-3 font-label text-label-md text-light-on-surface-variant'
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
         </button>
       </header>
+
+      <p v-if="selected.deactivatedAt" class="flex items-start gap-2 rounded-md bg-light-surface-container-low p-3 text-body-sm text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_off</span>
+        Deaktiviert am {{ fmtDate(selected.deactivatedAt) }}. Wird nicht vorgeschlagen und kann nicht eingeladen werden.
+      </p>
 
       <p v-if="selected.blockedByClients.length" class="flex items-start gap-2 rounded-md bg-status-cancelled-bg p-3 text-body-sm text-on-status-cancelled-bg">
         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">block</span>
@@ -418,7 +466,61 @@ const th = 'px-3 py-3 font-label text-label-md text-light-on-surface-variant'
           </li>
         </ul>
       </section>
+
+      <footer class="mt-auto flex flex-col gap-2 border-t border-light-outline-variant/30 pt-4">
+        <template v-if="selected.deactivatedAt">
+          <button type="button" :disabled="busy > 0" class="inline-flex items-center justify-center gap-1.5 rounded-full border border-light-outline-variant px-4 py-2.5 font-label text-label-md hover:bg-light-surface-container-low disabled:opacity-40" @click="reactivate">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_check</span>Reaktivieren
+          </button>
+          <button type="button" class="inline-flex items-center justify-center gap-1.5 rounded-full bg-status-cancelled px-4 py-2.5 font-label text-label-md text-white hover:brightness-95" @click="ask('erase')">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete_forever</span>DSGVO: Personendaten löschen
+          </button>
+        </template>
+        <button v-else type="button" class="inline-flex items-center justify-center gap-1.5 rounded-full border border-status-cancelled/40 px-4 py-2.5 font-label text-label-md text-status-cancelled hover:bg-status-cancelled-bg" @click="ask('deactivate')">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_off</span>Mitarbeiter:in deaktivieren
+        </button>
+      </footer>
     </aside>
+
+    <dialog
+      ref="confirmDialog" aria-labelledby="confirm-student-title"
+      class="m-auto w-full max-w-md rounded-lg border border-light-outline-variant/50 bg-light-surface-container-lowest p-0 text-light-on-surface shadow-[0_20px_50px_rgba(15,23,42,0.22)] backdrop:bg-ink-navy/40"
+      @click="ev => ev.target === confirmDialog && confirmDialog?.close()"
+    >
+      <form v-if="selected" class="flex flex-col gap-4 p-6" @submit.prevent="confirmAction">
+        <template v-if="confirmMode === 'deactivate'">
+          <h2 id="confirm-student-title" class="font-headline text-headline-md">{{ fullName(selected) }} deaktivieren?</h2>
+          <p class="text-body-md text-light-on-surface-variant">
+            Ist diese Person deaktiviert, wird sie nicht mehr vorgeschlagen und erscheint in keinem Formular für Einsätze mehr.
+          </p>
+          <p v-if="upcoming.length" class="rounded-md bg-status-invited-bg p-3 text-body-sm text-on-status-invited-bg">
+            {{ upcoming.length }} kommende {{ upcoming.length === 1 ? 'Einladung wird' : 'Einladungen werden' }} zurückgezogen<template v-if="upcoming.some(u => u.i.status === 'accepted')">, davon {{ upcoming.filter(u => u.i.status === 'accepted').length }} bestätigt: diese Plätze werden wieder frei und die Person bekommt eine Telegram-Nachricht</template>.
+          </p>
+          <p class="text-body-sm text-light-on-surface-variant">Die Daten bleiben erhalten. Unter „Deaktivierte“ kannst du die Person jederzeit reaktivieren.</p>
+        </template>
+        <template v-else>
+          <h2 id="confirm-student-title" class="font-headline text-headline-md">Personendaten endgültig löschen?</h2>
+          <p class="text-body-md text-light-on-surface-variant">
+            Löscht nach DSGVO (Recht auf Löschung) alle personenbezogenen Daten von <strong class="font-medium text-light-on-surface">{{ fullName(selected) }}</strong>:
+            Name, Kontakt, Adresse, Bankverbindung, Ausweis, Rollen und Schulungen, Verfügbarkeit, Erfahrung und Sperren bei Kunden, Anfragen und die Telegram-Verknüpfung.
+          </p>
+          <p class="text-body-sm text-light-on-surface-variant">Vergangene Einsätze bleiben anonym als „Gelöschte Person“, damit die Besetzungszahlen stimmen. Das lässt sich nicht rückgängig machen.</p>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md">Zur Bestätigung den Namen eintippen: {{ fullName(selected) }}</span>
+            <input v-model="eraseName" required autocomplete="off" :class="input">
+          </label>
+        </template>
+        <footer class="flex items-center justify-end gap-3 border-t border-light-outline-variant/30 pt-4">
+          <button type="button" class="rounded-full border border-light-outline-variant px-5 py-2.5 font-label text-label-md hover:bg-light-surface-container-low" @click="confirmDialog?.close()">Zurück</button>
+          <button
+            type="submit" :disabled="busy > 0 || (confirmMode === 'erase' && eraseName.trim() !== fullName(selected))"
+            class="rounded-full bg-status-cancelled px-5 py-2.5 font-label text-label-md text-white shadow-sm disabled:opacity-40"
+          >
+            {{ confirmMode === 'deactivate' ? 'Deaktivieren' : 'Endgültig löschen' }}
+          </button>
+        </footer>
+      </form>
+    </dialog>
 
     <dialog
       ref="dialog" aria-labelledby="add-student-title"

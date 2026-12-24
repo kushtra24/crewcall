@@ -18,14 +18,14 @@ const crewError = ref<string>()
 /** A save is running: forms disable their submit button so nothing is created twice. */
 const busy = ref(0)
 
-async function api<T>(url: string, method: 'POST' | 'PATCH', body: unknown): Promise<T> {
+async function api<T>(url: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown): Promise<T> {
   busy.value++
   try {
     crewError.value = undefined
     return await $fetch<T>(url, { method, body: body as Record<string, unknown> })
   }
   catch (err: any) {
-    crewError.value = err?.data?.statusMessage ?? err?.statusMessage ?? 'Speichern fehlgeschlagen'
+    crewError.value = err?.data?.message ?? err?.data?.statusMessage ?? 'Speichern fehlgeschlagen'
     throw err
   }
   finally {
@@ -83,18 +83,20 @@ export function useCrew() {
 
   /** Staffing summary of one event; shared by dashboard and events list so both say the same thing. */
   function eventSummary(e: CrewEvent) {
-    const es = shifts.filter(s => s.eventId === e.id).sort((a, b) => a.start.localeCompare(b.start))
+    // Cancelled shifts don't count; a cancelled event says so instead of showing open places.
+    const es = shifts.filter(s => s.eventId === e.id && !s.cancelledAt).sort((a, b) => a.start.localeCompare(b.start))
     const f = sum(es, filled)
     const p = sum(es, s => s.places)
     const start = es[0]?.start ?? `${e.date}T00:00`
     const end = es.map(s => s.end).sort().at(-1) ?? start
     const status: { tone: Tone, label: string }
-      = !es.length ? { tone: 'pending', label: 'Keine Schichten' }
+      = e.cancelledAt ? { tone: 'pending', label: 'Abgesagt' }
+        : !es.length ? { tone: 'pending', label: 'Keine Schichten' }
         : f >= p ? { tone: 'confirmed', label: 'Voll besetzt' }
           : hoursUntil(start) <= 48 ? { tone: 'cancelled', label: `${p - f} offen · dringend` }
             : { tone: 'invited', label: `${p - f} offen` }
     const roles = es.map(s => ({ id: s.id, label: roleLabel[s.role], f: filled(s), p: s.places }))
-    return { start, end, f, p, status, roles, full: es.length > 0 && f >= p }
+    return { start, end, f, p, status, roles, full: !e.cancelledAt && es.length > 0 && f >= p, cancelled: !!e.cancelledAt }
   }
 
   const isDemo = (shift: Shift) => !!events.find(e => e.id === shift.eventId)?.demo
@@ -183,6 +185,65 @@ export function useCrew() {
   }
 
   /** availability + week (one week) or + dropWeek (new standard week), or telegramConnected. */
+  type EventInput = Omit<CrewEvent, 'id' | 'demo' | 'cancelledAt' | 'cancelReason'>
+  type ShiftInput = Omit<Shift, 'id' | 'eventId' | 'cancelledAt' | 'cancelReason'>
+  const drop = <T extends { id: string }>(list: T[], keep: (x: T) => boolean) => {
+    for (let i = list.length - 1; i >= 0; i--) if (!keep(list[i]!)) list.splice(i, 1)
+  }
+
+  /** Edit an event; a new date moves its shifts. Confirmed people are told by Telegram (server side). */
+  async function updateEvent(id: string, input: EventInput) {
+    const d = await api<{ event: CrewEvent, shifts: Shift[] }>(`/api/events/${id}`, 'PATCH', input)
+    put(events, [d.event])
+    put(shifts, d.shifts)
+  }
+
+  async function cancelEvent(id: string, reason: string) {
+    const d = await api<{ event: CrewEvent, shifts: Shift[], invitations: Invitation[] }>(`/api/events/${id}/cancel`, 'POST', { reason })
+    put(events, [d.event])
+    put(shifts, d.shifts)
+    put(invitations.value, d.invitations)
+  }
+
+  /** Only possible while nobody was invited yet. */
+  async function deleteEvent(id: string) {
+    await api(`/api/events/${id}`, 'DELETE')
+    drop(shifts, s => s.eventId !== id)
+    drop(events, e => e.id !== id)
+  }
+
+  async function updateShift(id: string, input: ShiftInput) {
+    put(shifts, [await api<Shift>(`/api/shifts/${id}`, 'PATCH', input)])
+  }
+
+  async function cancelShift(id: string, reason: string) {
+    const d = await api<{ shift: Shift, invitations: Invitation[] }>(`/api/shifts/${id}/cancel`, 'POST', { reason })
+    put(shifts, [d.shift])
+    put(invitations.value, d.invitations)
+  }
+
+  async function deleteShift(id: string) {
+    await api(`/api/shifts/${id}`, 'DELETE')
+    drop(shifts, s => s.id !== id)
+  }
+
+  // Only people still working with us; the full list keeps everyone for past shifts.
+  const activeStudents = computed(() => students.filter(s => !s.deactivatedAt))
+
+  /** Soft delete; upcoming invitations are cancelled on the server. */
+  async function deactivateStudent(id: string) {
+    const d = await api<{ student: Student, invitations: Invitation[] }>(`/api/students/${id}/deactivate`, 'POST')
+    put(students, [d.student])
+    put(invitations.value, d.invitations)
+  }
+  async function reactivateStudent(id: string) {
+    put(students, [await api<Student>(`/api/students/${id}/reactivate`, 'POST')])
+  }
+  /** GDPR erasure; only for deactivated people, cannot be undone. */
+  async function eraseStudent(id: string) {
+    put(students, [await api<Student>(`/api/students/${id}/erase`, 'POST')])
+  }
+
   /** Fresh copy of one person, e.g. while waiting for the Telegram link to complete. */
   async function refreshStudent(id: string) {
     const row = await $fetch<Student>(`/api/students/${id}`).catch(() => undefined)
@@ -204,6 +265,12 @@ export function useCrew() {
     createStudent,
     updateStudent,
     refreshStudent,
+    updateEvent,
+    cancelEvent,
+    deleteEvent,
+    updateShift,
+    cancelShift,
+    deleteShift,
     api,
     setOnSite,
     withdraw,
@@ -219,6 +286,10 @@ export function useCrew() {
     shifts,
     events,
     students,
+    activeStudents,
+    deactivateStudent,
+    reactivateStudent,
+    eraseStudent,
     count,
     filled,
     eventSummary,
