@@ -34,8 +34,10 @@ const manual: { status: OnSiteStatus, label: string }[] = [
   { status: 'arbeitet', label: 'Im Einsatz' },
 ]
 const reason = ref('')
+// How many people who got "full" were just offered the freed place again
+const reoffered = ref<number>()
 async function dropOut(i: Invitation) {
-  await withdraw(i, reason.value.trim() || 'Absage telefonisch')
+  reoffered.value = await withdraw(i, reason.value.trim() || 'Absage telefonisch')
   reason.value = ''
   openId.value = undefined
 }
@@ -50,6 +52,10 @@ async function dropOut(i: Invitation) {
           <p class="font-title text-title-sm">{{ dropped.length === 1 ? 'Kurzfristige Absage' : `${dropped.length} kurzfristige Absagen` }}</p>
           <p v-for="d in dropped" :key="d.i.id" class="text-body-sm">
             {{ d.s.firstName }} {{ d.s.lastName }}: {{ d.i.withdrawnReason }} · {{ fmtAgo(d.i.respondedAt!, now) }}
+          </p>
+          <p v-if="reoffered" class="mt-1 flex items-center gap-1.5 text-body-sm font-medium">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">campaign</span>
+            Platz frei geworden: automatisch {{ reoffered === 1 ? '1 Person' : `${reoffered} Personen` }} mit „Voll“ erneut angeboten. Wer zuerst zusagt, bekommt ihn.
           </p>
         </div>
       </div>

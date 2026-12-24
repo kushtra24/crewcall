@@ -34,5 +34,7 @@ export default defineEventHandler(async (event) => {
     lines.push('', 'Passt das für dich nicht mehr? Über „Details“ kannst du absagen.')
     event.waitUntil(notifyShift(id, confirmed, '✏️ Änderung bei deiner Schicht', lines).catch(err => console.error('[telegram] change notice failed', err)))
   }
-  return saved
+  // more places: people who got "full" get the new ones offered
+  const reoffered = saved.places > old.places ? await reofferPlaces(id, p => event.waitUntil(p)) : []
+  return { shift: saved, reoffered }
 })

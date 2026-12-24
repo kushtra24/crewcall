@@ -105,8 +105,12 @@ export function useCrew() {
   async function invite(shift: Shift, studentIds: string[]) {
     const rows = await api<Invitation[]>('/api/invitations', 'POST', { shiftId: shift.id, studentIds })
     put(invitations.value, rows)
+    simulateReplies(shift, rows)
+  }
+
+  /** Demo events only: invited people answer by themselves, except those with a real Telegram chat (they answer themselves). */
+  function simulateReplies(shift: Shift, rows: Invitation[]) {
     if (!isDemo(shift)) return // real event: students answer in Telegram or the app
-    // Demo event: simulate replies, except from people with a real Telegram chat (they answer themselves)
     for (const r of rows.filter(r => !students.find(s => s.id === r.studentId)?.telegramLinked)) setTimeout(() => respond(shift, r.studentId, Math.random() < 0.75), 2000 + Math.random() * 8000)
   }
 
@@ -132,8 +136,12 @@ export function useCrew() {
   }
 
   /** Confirmed person drops out. The place is open again, so the shift shows up as needing a replacement. */
+  /** Last-minute cancellation; the freed place is offered again to everyone who got "full" (server side). */
   async function withdraw(inv: Invitation, reason: string) {
-    put(invitations.value, [await api<Invitation>(`/api/invitations/${inv.id}`, 'PATCH', { withdrawnReason: reason })])
+    const d = await api<{ invitation: Invitation, reoffered: Invitation[] }>(`/api/invitations/${inv.id}`, 'PATCH', { withdrawnReason: reason })
+    put(invitations.value, [d.invitation, ...d.reoffered])
+    simulateReplies(shifts.find(s => s.id === inv.shiftId)!, d.reoffered)
+    return d.reoffered.length
   }
 
   /**
@@ -213,7 +221,10 @@ export function useCrew() {
   }
 
   async function updateShift(id: string, input: ShiftInput) {
-    put(shifts, [await api<Shift>(`/api/shifts/${id}`, 'PATCH', input)])
+    const d = await api<{ shift: Shift, reoffered: Invitation[] }>(`/api/shifts/${id}`, 'PATCH', input)
+    put(shifts, [d.shift])
+    put(invitations.value, d.reoffered)
+    simulateReplies(d.shift, d.reoffered)
   }
 
   async function cancelShift(id: string, reason: string) {
@@ -232,9 +243,9 @@ export function useCrew() {
 
   /** Soft delete; upcoming invitations are cancelled on the server. */
   async function deactivateStudent(id: string) {
-    const d = await api<{ student: Student, invitations: Invitation[] }>(`/api/students/${id}/deactivate`, 'POST')
+    const d = await api<{ student: Student, invitations: Invitation[], reoffered: Invitation[] }>(`/api/students/${id}/deactivate`, 'POST')
     put(students, [d.student])
-    put(invitations.value, d.invitations)
+    put(invitations.value, [...d.invitations, ...d.reoffered])
   }
   async function reactivateStudent(id: string) {
     put(students, [await api<Student>(`/api/students/${id}/reactivate`, 'POST')])

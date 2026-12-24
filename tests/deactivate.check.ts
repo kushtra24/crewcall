@@ -14,6 +14,7 @@ const status = async (shiftId: string, studentId: string) => (await call('/api/l
 
 const { client, venues } = await call('/api/clients', 'POST', { name: 'Deaktiv-Check GmbH', venues: [{ name: 'Saal', address: 'Weg 1', city: 'Linz' }] })
 const p = await call('/api/students', 'POST', { firstName: 'Dora', lastName: 'Deaktiv', city: 'Linz', roles: ['service'], trainings: ['hygiene'] })
+const q = await call('/api/students', 'POST', { firstName: 'Quirin', lastName: 'Wartend', city: 'Linz', roles: ['service'], trainings: [] })
 try {
   const ev = await call('/api/events', 'POST', { name: 'Deaktiv-Check', clientId: client.id, venueId: venues[0].id, date: '2027-06-04', contact: { kind: 'team', memberId: 't1' } })
   const shift = (start: string) => call('/api/shifts', 'POST', { eventId: ev.id, role: 'service', start, end: '2027-06-04T23:00', places: 2, hourlyPay: 16, requiredTrainings: [] })
@@ -23,11 +24,18 @@ try {
   await call('/api/invitations', 'POST', { shiftId: c.id, studentIds: [p.id] })
   await call('/api/invitations/respond', 'POST', { shiftId: a.id, studentId: p.id, accept: true })
   await call('/api/invitations/respond', 'POST', { shiftId: c.id, studentId: p.id, accept: false })
+  // one place, Dora has it, Quirin got "full"
+  const one = await call('/api/shifts', 'POST', { eventId: ev.id, role: 'service', start: '2027-06-04T20:00', end: '2027-06-04T23:00', places: 1, hourlyPay: 16, requiredTrainings: [] })
+  await call('/api/invitations', 'POST', { shiftId: one.id, studentIds: [p.id, q.id] })
+  await call('/api/invitations/respond', 'POST', { shiftId: one.id, studentId: p.id, accept: true })
+  await call('/api/invitations/respond', 'POST', { shiftId: one.id, studentId: q.id, accept: true })
+  assert.equal(await status(one.id, q.id), 'full')
 
   // Deactivate: confirmed and open invitations cancelled, declined one kept but can't be turned into a yes
   const d = await call(`/api/students/${p.id}/deactivate`, 'POST')
   assert.ok(d.student.deactivatedAt)
-  assert.equal(d.invitations.length, 2)
+  assert.equal(d.invitations.length, 3)
+  assert.deepEqual(d.reoffered.map((i: any) => [i.studentId, i.status]), [[q.id, 'invited']]) // Platz frei geworden
   assert.deepEqual([await status(a.id, p.id), await status(b.id, p.id), await status(c.id, p.id)], ['cancelled', 'cancelled', 'declined'])
   await call('/api/invitations/respond', 'POST', { shiftId: c.id, studentId: p.id, accept: true })
   assert.equal(await status(c.id, p.id), 'declined')
@@ -48,7 +56,7 @@ try {
   await rest(`events?id=eq.${ev.id}`, 'DELETE')
 }
 finally {
-  await rest(`students?id=eq.${p.id}`, 'DELETE')
+  await rest(`students?id=in.(${p.id},${q.id})`, 'DELETE')
   await rest(`clients?id=eq.${client.id}`, 'DELETE')
   await rest(`venues?id=eq.${venues[0].id}`, 'DELETE')
 }

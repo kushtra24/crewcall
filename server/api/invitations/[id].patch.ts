@@ -9,8 +9,9 @@ export default defineEventHandler(async (event) => {
       method: 'PATCH',
       body: { status: 'withdrawn', withdrawn_reason: str(body.withdrawnReason, 'Grund', 500), responded_at: new Date().toISOString(), on_site_status: null, on_site_at: null, late_minutes: null },
     })
-    event.waitUntil(settleMessages(one(rows).shift_id).catch(err => console.error('[telegram] updating messages failed', err)))
-    return toInvitation(one(rows))
+    const shiftId = one(rows).shift_id
+    event.waitUntil(settleMessages(shiftId).catch(err => console.error('[telegram] updating messages failed', err)))
+    return { invitation: toInvitation(one(rows)), reoffered: await reofferPlaces(shiftId, p => event.waitUntil(p)) }
   }
   if (!STATUS.includes(body?.onSiteStatus)) throw createError({ statusCode: 400, message: 'Status ist ungültig' })
   const rows = await db(`invitations?id=eq.${id}&status=eq.accepted`, {

@@ -51,12 +51,12 @@ const linkParts = (url: string | undefined, label: string) =>
   !url ? {} : url.startsWith('https://') ? { button: [{ text: label, url }] } : { line: `\n🔗 <a href="${url}">${label}</a>` }
 
 /** Message text for an invitation; with a final status, the answer replaces the "first come" hint. */
-export function inviteText(inv: Record<string, any>) {
+export function inviteText(inv: Record<string, any>, intro?: string) {
   const link = linkParts(appLink(inv.student_id, `/app/schichten/${inv.shift_id}`), '📄 Details ansehen')
   const sh = inv.shift
   const e = sh.event
   return [
-    `Hallo ${esc(inv.student.first_name)}, neue Schicht für dich:`,
+    intro ?? `Hallo ${esc(inv.student.first_name)}, neue Schicht für dich:`,
     '',
     `<b>${esc(roleLabel[sh.role as Role])} · ${esc(e.name)}</b>`,
     `📍 ${esc(e.venue.name)}, ${esc(e.venue.address)}`,
@@ -86,13 +86,13 @@ function keyboard(inv: Record<string, any>) {
  * ponytail: sequential, ~25 messages/s (Telegram allows ~30/s per bot). Plenty for 2× the places of a shift;
  * for mass messages to the whole pool, move to an outbox table + worker.
  */
-export async function sendInvites(ids: string[]) {
+export async function sendInvites(ids: string[], intro?: (firstName: string) => string) {
   if (!telegramEnabled() || !ids.length) return
   const rows = await db(`invitations?id=in.(${ids.map(encodeURIComponent).join(',')})&select=${INVITE_SELECT}`)
   for (const inv of rows) {
     const chat = inv.student?.telegram_chat_id
     if (!chat) continue
-    const send = () => tg<{ message_id: number }>('sendMessage', { chat_id: chat, text: inviteText(inv), parse_mode: 'HTML', reply_markup: keyboard(inv) })
+    const send = () => tg<{ message_id: number }>('sendMessage', { chat_id: chat, text: inviteText(inv, intro?.(esc(inv.student.first_name))), parse_mode: 'HTML', reply_markup: keyboard(inv) })
     let msg = await send()
     if (!msg && useRuntimeConfig().public.appUrl && !linksRejected) {
       linksRejected = true // retry once without the app link
@@ -213,4 +213,16 @@ export async function notifyCancelled(changed: { id: string, previous: string }[
     const confirmed = rows.filter(r => r.shift_id === shiftId && wasConfirmed.has(r.id)).map(r => r.student_id)
     await notifyShift(shiftId, confirmed, '❗ Schicht abgesagt', [`Grund: ${reason}`, 'Du musst nichts tun. Danke für deine Zusage!'])
   }
+}
+
+/**
+ * "Platz frei geworden": people who got "full" on this shift are invited again (database decides), and get a
+ * new Telegram message with answer buttons. Returns the re-opened invitations right away; messages go out in the background.
+ */
+export async function reofferPlaces(shiftId: string, waitUntil: (p: Promise<unknown>) => void) {
+  const ids = await db<string[]>('rpc/reoffer_places', { method: 'POST', body: { p_shift: shiftId } })
+  if (!ids.length) return []
+  waitUntil(sendInvites(ids, name => `🔔 <b>Platz frei geworden!</b> Hallo ${name}, bei dieser Schicht ist wieder ein Platz frei:`)
+    .catch(err => console.error('[telegram] re-offer failed', err)))
+  return (await db(`invitations?id=in.(${ids.map(encodeURIComponent).join(',')})`)).map(toInvitation)
 }

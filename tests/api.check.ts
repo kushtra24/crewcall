@@ -49,8 +49,12 @@ try {
     const accepted = (await call('/api/live')).invitations.find((i: any) => i.shiftId === shift.id && i.status === 'accepted')
     assert.equal((await call(`/api/invitations/${accepted.id}`, 'PATCH', { onSiteStatus: 'verspaetet', lateMinutes: 10 })).onSite.lateMinutes, 10)
     const gone = await call(`/api/invitations/${accepted.id}`, 'PATCH', { withdrawnReason: 'krank' })
-    assert.equal(gone.status, 'withdrawn')
-    assert.equal(gone.onSite, undefined)
+    assert.equal(gone.invitation.status, 'withdrawn')
+    assert.equal(gone.invitation.onSite, undefined)
+    // Platz frei geworden: the person who got "full" is invited again, and can take the place
+    assert.deepEqual(gone.reoffered.map((i: any) => i.status), ['invited'])
+    const again = await call('/api/invitations/respond', 'POST', { shiftId: shift.id, studentId: gone.reoffered[0].studentId, accept: true })
+    assert.deepEqual(again.map((i: any) => i.status).sort(), ['accepted', 'withdrawn'])
 
     const req = await call('/api/requests', 'POST', { studentId: a.id, kind: 'role', value: 'bar', note: 'Test' })
     const decided = await call(`/api/requests/${req.id}`, 'POST', { approve: true })

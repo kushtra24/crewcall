@@ -13,7 +13,7 @@ const rest = (path: string, method = 'GET') => fetch(`${process.env.NUXT_SUPABAS
 const status = async (shiftId: string) => (await call('/api/live')).invitations.filter((i: any) => i.shiftId === shiftId).map((i: any) => i.status).sort()
 
 const { client, venues } = await call('/api/clients', 'POST', { name: 'Edit-Check GmbH', venues: [{ name: 'Saal A', address: 'A-Weg 1', city: 'Salzburg' }, { name: 'Saal B', address: 'B-Weg 2', city: 'Salzburg' }] })
-const people = await Promise.all(['Eva', 'Max'].map(n => call('/api/students', 'POST', { firstName: n, lastName: 'Edit', city: 'Salzburg', roles: ['service'], trainings: [] })))
+const people: any[] = await Promise.all(['Eva', 'Max'].map(n => call('/api/students', 'POST', { firstName: n, lastName: 'Edit', city: 'Salzburg', roles: ['service'], trainings: [] })))
 const contact = { kind: 'team', memberId: 't1' }
 try {
   const ev = await call('/api/events', 'POST', { name: 'Edit-Check', clientId: client.id, venueId: venues[0].id, date: '2027-03-26', dresscode: 'schwarz', meetingPoint: 'Tor 1', contact })
@@ -30,18 +30,28 @@ try {
   await call('/api/invitations', 'POST', { shiftId: sh.id, studentIds: people.map(p => p.id) })
   for (const p of people) await call('/api/invitations/respond', 'POST', { shiftId: sh.id, studentId: p.id, accept: true })
   const edit = { role: 'service', start: '2027-04-02T19:00', end: '2027-04-03T01:30', places: 2, hourlyPay: 17, requiredTrainings: [] }
-  const edited = await call(`/api/shifts/${sh.id}`, 'PATCH', edit)
+  const { shift: edited } = await call(`/api/shifts/${sh.id}`, 'PATCH', edit)
   assert.deepEqual([edited.start, edited.end, edited.hourlyPay], ['2027-04-02T19:00', '2027-04-03T01:30', 17])
   await assert.rejects(call(`/api/shifts/${sh.id}`, 'PATCH', { ...edit, places: 1 }), { status: 400 }) // 2 already confirmed
+
+  // Platz frei geworden by more places: a third person who got "full" is offered the new place
+  const third = await call('/api/students', 'POST', { firstName: 'Ida', lastName: 'Edit', city: 'Salzburg', roles: ['service'], trainings: [] })
+  people.push(third)
+  await call('/api/invitations', 'POST', { shiftId: sh.id, studentIds: [third.id] })
+  await call('/api/invitations/respond', 'POST', { shiftId: sh.id, studentId: third.id, accept: true })
+  assert.deepEqual(await status(sh.id), ['accepted', 'accepted', 'full'])
+  const more = await call(`/api/shifts/${sh.id}`, 'PATCH', { ...edit, places: 3 })
+  assert.deepEqual(more.reoffered.map((i: any) => i.studentId), [third.id])
+  assert.deepEqual(await status(sh.id), ['accepted', 'accepted', 'invited'])
   await assert.rejects(call(`/api/shifts/${sh.id}`, 'PATCH', { ...edit, role: 'bar' }), { status: 400 }) // role fixed after invites
   await assert.rejects(call(`/api/shifts/${sh.id}`, 'DELETE'), { status: 409 }) // invited → cancel, not delete
 
   // Cancel the shift: invitations closed, answers and new invites refused
   const c = await call(`/api/shifts/${sh.id}/cancel`, 'POST', { reason: 'Kunde hat abgesagt' })
   assert.ok(c.shift.cancelledAt)
-  assert.deepEqual(await status(sh.id), ['cancelled', 'cancelled'])
+  assert.deepEqual(await status(sh.id), ['cancelled', 'cancelled', 'cancelled'])
   await call('/api/invitations/respond', 'POST', { shiftId: sh.id, studentId: people[0].id, accept: true })
-  assert.deepEqual(await status(sh.id), ['cancelled', 'cancelled'])
+  assert.deepEqual(await status(sh.id), ['cancelled', 'cancelled', 'cancelled'])
   await assert.rejects(call('/api/invitations', 'POST', { shiftId: sh.id, studentIds: [people[0].id] }), { status: 400 })
   await assert.rejects(call(`/api/shifts/${sh.id}`, 'PATCH', edit), { status: 400 })
 
