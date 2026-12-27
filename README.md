@@ -85,6 +85,8 @@ These run against a running dev server. Each check creates its own test data and
 ```bash
 npx nuxi typecheck
 node tests/match.check.ts
+node tests/ask.check.ts
+node tests/forecast.check.ts
 node --env-file=.env tests/api.check.ts http://localhost:3000
 node --env-file=.env tests/edit.check.ts http://localhost:3000
 node --env-file=.env tests/deactivate.check.ts http://localhost:3000

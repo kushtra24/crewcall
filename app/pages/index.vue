@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { Shift } from '#shared/types/crewcall'
 import type { Tone } from '~/components/StatusPill.vue'
+import { forecast } from '#shared/utils/forecast'
 
-const { events, shifts, activeStudents: students, invitations, count, venue, event, eventSummary } = useCrew()
+const { events, shifts, activeStudents: students, invitations, venues, count, venue, event, eventSummary } = useCrew()
 
 const clientDialog = ref<{ open: () => void }>()
 
@@ -31,9 +32,15 @@ const kpi = computed(() => {
     places,
     waiting: invitations.value.filter(i => i.status === 'invited').length,
     waitingShifts: new Set(invitations.value.filter(i => i.status === 'invited').map(i => i.shiftId)).size,
-    reachable: students.value.filter(s => s.telegramConnected).length,
   }
 })
+
+// Prognose: days and cities in the next 14 days where too few people could still come (shared/utils/forecast.ts)
+const outlook = computed(() => forecast(
+  { events, shifts, students: students.value, invitations: invitations.value, venues },
+  now.toLocaleString('sv-SE').replace(' ', 'T').slice(0, 16),
+))
+const shortages = computed(() => outlook.value.filter(f => f.level === 'engpass').length)
 
 const upcoming = computed(() =>
   events
@@ -116,15 +123,24 @@ const rangeEnd = new Date(now.getTime() + 14 * 86_400_000)
         </div>
       </article>
 
-      <article class="flex flex-col justify-between gap-4 rounded-lg border border-light-outline-variant/40 bg-light-surface-container-lowest p-6 shadow-[0_2px_14px_rgba(15,23,42,0.04)]">
+      <article class="flex flex-col justify-between gap-3 rounded-lg border border-light-outline-variant/40 bg-light-surface-container-lowest p-6 shadow-[0_2px_14px_rgba(15,23,42,0.04)]">
         <header class="flex items-center justify-between gap-2">
-          <h2 class="font-title text-title-sm text-light-on-surface-variant">Personalpool</h2>
-          <StatusPill tone="confirmed" label="Telegram" />
+          <h2 class="inline-flex items-center gap-1.5 font-title text-title-sm text-light-on-surface-variant">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>Prognose · 14 Tage
+          </h2>
+          <span class="rounded-full bg-status-invited-bg px-2 py-0.5 font-label text-label-sm text-on-status-invited-bg" title="Demo: Regeln auf den heutigen Daten, die KI-Prognose mit Erfahrungswerten ist eine Vorschau">Demo</span>
         </header>
         <div class="flex flex-col gap-1">
-          <p class="font-headline text-display-lg tabular-nums">{{ students.length }}</p>
-          <p class="text-body-sm text-light-on-surface-variant tabular-nums">{{ kpi.reachable }} per Telegram erreichbar</p>
+          <p class="font-headline text-display-lg tabular-nums" :class="shortages ? 'text-status-cancelled' : ''">{{ shortages }}</p>
+          <p class="text-body-sm text-light-on-surface-variant">{{ shortages === 1 ? 'Tag mit Engpass' : 'Tage mit Engpass' }}{{ outlook.length > shortages ? `, ${outlook.length - shortages} knapp` : '' }}</p>
         </div>
+        <ul v-if="outlook.length" class="flex flex-col gap-1 border-t border-light-outline-variant/30 pt-2.5 text-body-sm">
+          <li v-for="f in outlook.slice(0, 2)" :key="f.date + f.city" class="flex items-start gap-1.5" :title="`${f.open} offene Plätze, ${f.available} passende Personen noch nicht gefragt`">
+            <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full" :class="f.level === 'engpass' ? 'bg-status-cancelled' : 'bg-status-invited'" aria-hidden="true" />
+            <span><span class="tabular-nums">{{ fmtWeekday(f.date) }} {{ fmtDate(f.date).slice(0, 6) }}</span> · {{ f.city }}: {{ f.open }} offen, {{ f.level === 'engpass' ? 'nur ' : '' }}{{ f.available }} verfügbar</span>
+          </li>
+        </ul>
+        <p v-else class="border-t border-light-outline-variant/30 pt-2.5 text-body-sm text-light-on-surface-variant">Keine Engpässe in Sicht.</p>
       </article>
     </section>
 

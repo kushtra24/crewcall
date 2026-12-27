@@ -8,6 +8,7 @@ const nav = [
   { to: '/events', icon: 'event', label: 'Events' },
   { to: '/kunden', icon: 'domain', label: 'Kunden' },
   { to: '/personal', icon: 'group', label: 'Personalpool' },
+  { to: '/ki-suche', icon: 'auto_awesome', label: 'KI-Suche', demo: true },
   { to: '/einstellungen', icon: 'settings', label: 'Einstellungen' },
 ]
 const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))
@@ -44,6 +45,7 @@ function logout() {
           >
             <span class="material-symbols-outlined text-[20px]" aria-hidden="true">{{ item.icon }}</span>
             {{ item.label }}
+            <span v-if="'demo' in item" class="ml-auto rounded-full bg-status-invited-bg px-1.5 text-[10px] text-on-status-invited-bg">Demo</span>
           </NuxtLink>
         </nav>
       </div>
