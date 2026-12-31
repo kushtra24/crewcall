@@ -56,6 +56,7 @@ This **resets the database**, so never run it on a database with data you want t
 | `NUXT_PUBLIC_TELEGRAM_BOT` | for Telegram | bot username without `@` |
 | `NUXT_PUBLIC_APP_URL` | for links in Telegram | address the phone opens, e.g. `http://192.168.178.20:3000` |
 | `NUXT_TELEGRAM_WEBHOOK_SECRET` | production only | a long random string; leave it empty locally |
+| `NUXT_DEMO_PASSWORD` | public demo only | one shared password for the whole app; leave it empty locally |
 
 ## Run
 
@@ -77,6 +78,7 @@ npm run dev:phone    # also reachable from phones on the same Wi-Fi (needed for 
 | `npm run db:start` / `db:stop` | start / stop local Supabase |
 | `npm run db:seed` | regenerate the demo data and **reset** the database |
 | `npx supabase migration up` | apply new migrations and keep the data |
+| `npm run demo:reset` | fresh demo data with current dates on the **hosted** (linked) database; deletes everything there |
 
 ## Checks
 

@@ -1,8 +1,9 @@
 // Local development: no public URL for a webhook, so fetch updates from Telegram ourselves (long polling).
-// Runs when a bot token is set but no webhook secret. Only one process may poll a bot at a time.
+// Runs in development only, when a bot token is set but no webhook secret. Only one process may poll a bot at a time.
+// Production uses the webhook (serverless hosts can't keep a polling loop running).
 export default defineNitroPlugin((nitro) => {
   const { telegramBotToken, telegramWebhookSecret } = useRuntimeConfig()
-  if (!telegramBotToken || telegramWebhookSecret) return
+  if (!import.meta.dev || !telegramBotToken || telegramWebhookSecret) return
   let running = true
   nitro.hooks.hook('close', () => { running = false })
 

@@ -13,6 +13,8 @@ export default defineNuxtConfig({
     // Telegram (server-only): bot token from @BotFather. Without a webhook secret the dev server polls Telegram.
     telegramBotToken: '',
     telegramWebhookSecret: '',
+    // Public demo only: shared password for the whole app (NUXT_DEMO_PASSWORD). Empty = no password.
+    demoPassword: '',
     public: {
       telegramBot: '', // bot username without @, for the t.me link in the student profile
       appUrl: '', // address students open the app at, for links in Telegram, e.g. http://192.168.178.20:3000

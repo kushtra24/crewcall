@@ -11,7 +11,8 @@
     "postinstall": "nuxt prepare",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
-    "db:seed": "node scripts/seed-sql.ts > supabase/seed.sql && supabase db reset"
+    "db:seed": "node scripts/seed-sql.ts > supabase/seed.sql && supabase db reset",
+    "demo:reset": "node scripts/seed-sql.ts > supabase/seed.sql && supabase db reset --linked"
   },
   "dependencies": {
     "nuxt": "^4.7.1",
