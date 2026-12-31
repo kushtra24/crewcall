@@ -71,6 +71,8 @@ export function startLive() {
     put(invitations.value, d.invitations, true)
     put(requests.value, d.requests, true)
     requests.value.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    // linked on a phone meanwhile: they answer in Telegram, the demo must not answer for them
+    for (const s of students) s.telegramLinked = d.linked.includes(s.id) || undefined
   }, 4000)
 }
 
