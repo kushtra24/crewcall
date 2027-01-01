@@ -76,7 +76,7 @@ export function inviteText(inv: Record<string, any>, intro?: string) {
     e.dresscode ? `👔 Dresscode: ${esc(e.dresscode)}` : null,
     '',
     inv.status === 'cancelled'
-      ? `🚫 <b>Abgesagt von Gastro Exclusive.</b>${sh.cancel_reason ? ` Grund: ${esc(sh.cancel_reason)}` : ''} Du musst nichts tun.`
+      ? `🚫 <b>Abgesagt von Fake firma.</b>${sh.cancel_reason ? ` Grund: ${esc(sh.cancel_reason)}` : ''} Du musst nichts tun.`
       : finalLine[inv.status] ?? 'Wer zuerst zusagt, bekommt den Platz.',
     link.line ?? null,
   ].filter(x => x !== null).join('\n')

@@ -2,7 +2,7 @@
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')!
   const changed = await db<{ id: string, previous: string }[]>('rpc/deactivate_student', { method: 'POST', body: { p_student: id } })
-  event.waitUntil(notifyCancelled(changed, 'Dein Profil bei Gastro Exclusive wurde deaktiviert.').catch(err => console.error('[telegram] deactivate notice failed', err)))
+  event.waitUntil(notifyCancelled(changed, 'Dein Profil bei fake firma wurde deaktiviert.').catch(err => console.error('[telegram] deactivate notice failed', err)))
   // freed confirmed places go to the people who got "full"
   const freed = changed.filter(c => c.previous === 'accepted').map(c => c.id)
   const shiftIds = freed.length ? [...new Set((await db(`invitations?id=in.(${freed.map(encodeURIComponent).join(',')})&select=shift_id`)).map(r => r.shift_id as string))] : []

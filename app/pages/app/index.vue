@@ -142,7 +142,7 @@ async function answer(m: { i: Invitation, sh: typeof shifts[number], e: { name: 
         </p>
       </section>
       <section v-if="called.length" aria-labelledby="h-called" class="flex flex-col gap-2">
-        <h2 id="h-called" class="font-label text-label-md text-light-on-surface-variant">Von Gastro Exclusive abgesagt</h2>
+        <h2 id="h-called" class="font-label text-label-md text-light-on-surface-variant">Von Fake firma abgesagt</h2>
         <p v-for="m in called" :key="m.i.id" class="flex justify-between gap-2 rounded-md bg-light-surface-container-low/70 px-3 py-2 text-body-sm text-light-on-surface-variant">
           <span class="truncate">{{ m.e.name }} · {{ roleLabel[m.sh.role] }}</span>
           <span class="shrink-0 tabular-nums">{{ fmtDate(m.sh.start) }}</span>

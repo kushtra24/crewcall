@@ -28,7 +28,7 @@ export interface Client {
   source?: 'manual' | 'crm'
 }
 
-/** Gastro Exclusive staff (planners, team leads). */
+/** staff (planners, team leads). */
 export interface TeamMember {
   id: string
   name: string

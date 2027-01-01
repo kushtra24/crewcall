@@ -13,7 +13,7 @@ const initials = (name: string) => name.split(' ').map(w => w[0]).join('').slice
       <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-light-secondary-container font-title text-title-sm text-light-on-secondary-container">{{ initials(m.name) }}</span>
       <div class="flex min-w-0 flex-col">
         <span class="font-title text-title-sm">{{ m.name }}</span>
-        <span class="text-body-sm text-light-on-surface-variant">{{ m.role }} · Gastro Exclusive {{ m.city }}</span>
+        <span class="text-body-sm text-light-on-surface-variant">{{ m.role }} · Fake Firma {{ m.city }}</span>
         <span class="truncate text-body-sm text-light-on-surface-variant tabular-nums">{{ m.phone }} · {{ m.email }}</span>
       </div>
     </div>

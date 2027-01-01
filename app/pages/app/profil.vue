@@ -79,7 +79,7 @@ const icon = 'material-symbols-outlined text-[20px] text-light-primary'
         <span class="flex size-16 shrink-0 items-center justify-center rounded-full bg-light-primary-container font-headline text-headline-md text-light-on-primary">{{ me.firstName[0] }}{{ me.lastName[0] }}</span>
         <div>
           <h2 class="font-headline text-headline-md">{{ me.firstName }} {{ me.lastName }}</h2>
-          <p class="text-body-sm text-light-on-surface-variant">{{ me.city }} · Gastro Exclusive Crew</p>
+          <p class="text-body-sm text-light-on-surface-variant">{{ me.city }} · Fake firma Crew</p>
         </div>
         <dl class="grid w-full grid-cols-3 gap-2 pt-1">
           <div class="rounded-md bg-light-surface-container-low p-2.5">

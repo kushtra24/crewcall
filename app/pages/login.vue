@@ -1,4 +1,4 @@
-<script setup lang="ts">
+g<script setup lang="ts">
 import { PLANNER_KEY } from '~/middleware/auth.global'
 
 definePageMeta({ layout: false })
@@ -26,9 +26,9 @@ function login() {
         </span>
         <div>
         <h1 class="font-headline text-headline-md">Crewcall</h1>
-        <small>Part of Gastro Exclusive GmbH</small>
+        <small>Part of Fake firma GmbH</small>
         </div>
-        <p class="text-body-sm text-light-on-surface-variant">Disposition · Gastro Exclusive</p>
+        <p class="text-body-sm text-light-on-surface-variant">Disposition · Fake firma</p>
       </header>
 
       <p class="flex items-start gap-2 rounded-md bg-status-invited-bg px-3.5 py-2.5 text-body-sm text-on-status-invited-bg">

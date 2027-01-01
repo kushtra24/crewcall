@@ -9,7 +9,7 @@ create type invitation_status as enum ('invited', 'accepted', 'declined', 'full'
 create type on_site_status as enum ('unterwegs', 'verspaetet', 'angekommen', 'arbeitet');
 create type request_status as enum ('open', 'approved', 'rejected');
 
--- Gastro Exclusive staff (planners, team leads)
+-- fake firma staff (planners, team leads)
 create table team_members (
   id text primary key default gen_random_uuid()::text,
   name text not null,

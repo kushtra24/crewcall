@@ -48,7 +48,7 @@ const banner = computed(() => {
     case 'accepted': return { icon: 'check_circle', text: 'Du bist dabei. Die Bestätigung kommt auch per Telegram.', cls: 'bg-status-confirmed-bg text-on-status-confirmed-bg border-status-confirmed/20' }
     case 'withdrawn': return { icon: 'event_busy', text: 'Du hast diese Schicht abgesagt. Die Disposition sucht Ersatz.', cls: 'bg-status-cancelled-bg text-on-status-cancelled-bg border-status-cancelled/20' }
     case 'declined': return { icon: 'info', text: 'Du hast diese Schicht abgelehnt.', cls: 'bg-status-pending-bg text-on-status-pending-bg border-status-pending/20' }
-    case 'cancelled': return { icon: 'event_busy', text: `Gastro Exclusive hat diese Schicht abgesagt${shift.cancelReason ? `: ${shift.cancelReason}` : ''}. Du musst nichts tun.`, cls: 'bg-status-pending-bg text-on-status-pending-bg border-status-pending/20' }
+    case 'cancelled': return { icon: 'event_busy', text: `Fake firma hat diese Schicht abgesagt${shift.cancelReason ? `: ${shift.cancelReason}` : ''}. Du musst nichts tun.`, cls: 'bg-status-pending-bg text-on-status-pending-bg border-status-pending/20' }
     case 'full': return { icon: 'event_busy', text: 'Diese Schicht ist leider bereits voll.', cls: 'bg-status-cancelled-bg text-on-status-cancelled-bg border-status-cancelled/20' }
     default: return undefined
   }

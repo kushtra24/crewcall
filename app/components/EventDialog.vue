@@ -135,7 +135,7 @@ const input = 'w-full rounded-md border border-light-outline-variant bg-light-su
             <span class="font-label text-label-md">Ansprechperson vor Ort</span>
             <select v-model="form.contactId" :class="input">
               <option :value="CLIENT_CONTACT">Vom Kunden</option>
-              <optgroup label="Team Gastro Exclusive">
+              <optgroup label="Team Fake firma">
                 <option v-for="t in team" :key="t.id" :value="t.id">{{ t.name }} · {{ t.role }}, {{ t.city }}</option>
               </optgroup>
             </select>
